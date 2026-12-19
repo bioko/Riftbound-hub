@@ -1,0 +1,197 @@
+// Card helpers + Riftbound deck rules (pure functions, no network). Works in the browser and in Node.
+(function (root) {
+  const REGIONS = new Set(["demacia", "noxus", "freljord", "ionia", "piltover", "zaun", "shadow isles", "bilgewater", "targon",
+    "shurima", "ixtal", "void", "bandle city", "the void"]);
+  const SET_ORDER = ["OGN", "OGS", "SFD", "UNL", "VEN", "RAD", "LGC"];
+  const norm = s => (s || "").trim().toLowerCase();
+  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+
+  function kindOf(type, supertype) {
+    const t = (type || "").toLowerCase(), st = (supertype || "").toLowerCase();
+    if (st.includes("token")) return "token";
+    for (const k of ["legend", "battlefield", "rune", "unit", "spell", "gear"]) if (t.includes(k)) return k;
+    return "other";
+  }
+  // [promo?, order, set_id] compared lexicographically
+  function setSortKey(setId, label) {
+    const promo = /promo/i.test(label || "") ? 1 : 0, i = SET_ORDER.indexOf(setId);
+    return [promo, i < 0 ? 99 : i, setId];
+  }
+  function cmpKeys(a, b) {
+    for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; }
+    return 0;
+  }
+
+  // catalogue row (+ the user's collection row, optional) -> the card object the pages use
+  function cardFrom(r, own, imageBase) {
+    own = own || {};
+    const normal = own.normal || 0, foil = own.foil || 0, max = own.max_override || r.max_copies || 6, total = normal + foil;
+    const kind = kindOf(r.type, r.supertype);
+    return {
+      id: r.id, name: r.name, set_id: r.set_id, set_label: r.set_label, number: r.number, number_text: r.number_text || "",
+      type: r.type, rarity: r.rarity, orientation: r.orientation, kind, supertype: r.supertype || "",
+      is_champion: kind === "unit" && ((r.supertype || "") + " " + (r.type || "")).toLowerCase().includes("champion"),
+      energy: r.energy, might: r.might, power: r.power, domains: r.domains || [], tags: r.tags || [],
+      alt_art: !!r.alt_art, overnumbered: !!r.overnumbered, signature: !!r.signature,
+      max, normal, foil, total, state: total >= max ? "full" : "need",
+      image: r.image_path && imageBase ? imageBase + r.image_path : null,
+    };
+  }
+
+  function bestPrinting(printings) {
+    const key = c => {
+      const promo = /promo/i.test(c.set_label || "");
+      const base = (c.alt_art ? 1 : 0) + (c.overnumbered ? 2 : 0) + (promo ? 4 : 0);
+      return [c.total > 0 ? 0 : 1, base, setSortKey(c.set_id, c.set_label), c.number || 0];
+    };
+    const cmp = (a, b) => {
+      const ka = key(a), kb = key(b);
+      return ka[0] - kb[0] || ka[1] - kb[1] || cmpKeys(ka[2], kb[2]) || ka[3] - kb[3];
+    };
+    return [...printings].sort(cmp)[0];
+  }
+
+  const championTags = legend => {
+    const s = new Set();
+    if (legend) for (const t of legend.tags) if (!REGIONS.has(t.toLowerCase())) s.add(t.toLowerCase());
+    return s;
+  };
+  const hasAny = (list, set) => list.some(t => set.has(t.toLowerCase()));
+
+  // byId: id -> card; owned: lower-case name -> copies owned (all printings)
+  function validate(deck, byId, owned) {
+    const checks = [];
+    const add = (ok, text, level = "error") => checks.push({ ok: !!ok, level, text });
+    const legend = byId[deck.legend], champ = byId[deck.champion];
+    const identity = new Set(legend ? legend.domains.map(d => d.toLowerCase()) : []);
+    const allowed = new Set([...identity, "colorless"]);
+    const pick = m => Object.fromEntries(Object.entries(m || {}).filter(([cid]) => byId[cid]));
+    const main = pick(deck.main), side = pick(deck.side), runes = pick(deck.runes);
+    const bfs = (deck.battlefields || []).filter(b => byId[b]);
+    const nMain = sum(main) + (champ ? 1 : 0), nSide = sum(side), nRunes = sum(runes);
+
+    add(legend, "Legend: " + (legend ? legend.name : "pick a Champion Legend"));
+    const ctags = championTags(legend);
+    if (!champ) add(false, "Chosen Champion: pick one (a champion unit matching your Legend)");
+    else if (legend && ctags.size && !hasAny(champ.tags, ctags)) add(false, `Chosen Champion ${champ.name} does not match your Legend`);
+    else if (!champ.is_champion) add(false, `${champ.name} is not a champion unit`);
+    else add(true, "Chosen Champion: " + champ.name);
+
+    if (nMain <= 40) add(nMain === 40, `Main deck: ${nMain}/40 cards (Chosen Champion included)`);
+    else add(false, `Main deck: ${nMain} cards — tournaments require exactly 40`, "warn");
+
+    const names = new Map();
+    const entries = [...Object.entries(main), ...Object.entries(side), ...(champ ? [[champ.id, 1]] : [])];
+    for (const [cid, q] of entries) {
+      const n = norm(byId[cid].name), cur = names.get(n) || [byId[cid].name, 0];
+      names.set(n, [cur[0], cur[1] + q]);
+    }
+    const over = [...names.values()].filter(([, q]) => q > 3).map(([n, q]) => `${q}× ${n}`);
+    add(!over.length, !over.length ? "Max 3 copies per card name" : "More than 3 copies: " + over.slice(0, 6).join(", "));
+
+    if (legend) {
+      const ids = [...Object.keys(main), ...Object.keys(side), ...(champ ? [champ.id] : [])];
+      const off = ids.filter(c => byId[c].domains.some(d => !allowed.has(d.toLowerCase()))).map(c => byId[c].name);
+      const u = [...new Set(off)].sort().slice(0, 6);
+      add(!off.length, !off.length ? "All cards fit your Legend's domains" : "Outside Legend domains: " + u.join(", "));
+    }
+
+    add(nRunes === 12, `Runes: ${nRunes}/12`);
+    if (legend) {
+      const off = Object.keys(runes).filter(c => byId[c].domains.some(d => !allowed.has(d.toLowerCase()))).map(c => byId[c].name);
+      add(!off.length, !off.length ? "Runes match your Legend's domains" : "Runes outside Legend domains: " + [...new Set(off)].sort().join(", "));
+    }
+
+    const bfNames = bfs.map(b => norm(byId[b].name));
+    add(bfs.length === 3 && new Set(bfNames).size === 3,
+      `Battlefields: ${bfs.length}/3` + (new Set(bfNames).size === bfNames.length ? "" : " (names must differ)"));
+
+    const sigs = Object.entries(main).filter(([c]) => byId[c].signature);
+    const nSig = sigs.reduce((a, [, q]) => a + q, 0);
+    const badSig = sigs.map(([c]) => byId[c]).filter(c => ctags.size && !hasAny(c.tags, ctags)).map(c => c.name);
+    if (nSig) add(nSig <= 3 && !badSig.length,
+      `Signature cards: ${nSig}/3` + (badSig.length ? " — " + badSig.join(", ") + " do not match your champion" : ""));
+
+    if (nSide) add(nSide === 10, `Sideboard: ${nSide}/10 (a sideboard has exactly 10 cards, or none)`, "warn");
+
+    const need = new Map();
+    const bump = (card, q) => { const n = norm(card.name); need.set(n, [card.name, (need.has(n) ? need.get(n)[1] : 0) + q]); };
+    for (const [cid, q] of [...Object.entries(main), ...Object.entries(side)]) bump(byId[cid], q);
+    for (const card of [...(champ ? [champ] : []), ...(legend ? [legend] : []), ...bfs.map(b => byId[b])]) bump(card, 1);
+    const missing = [];
+    for (const [n, [nm, q]] of need) { const have = owned[n] || 0; if (have < q) missing.push({ name: nm, need: q, have }); }
+    add(!missing.length, !missing.length ? "You own every card in this deck (runes not checked)"
+      : `Missing ${missing.reduce((a, m) => a + m.need - m.have, 0)} card(s) from your collection`, "warn");
+
+    return { checks, missing, legal: checks.filter(c => c.level === "error").every(c => c.ok),
+      counts: { main: nMain, side: nSide, runes: nRunes, battlefields: bfs.length } };
+  }
+
+  function summary(deck, byId, owned) {
+    const rep = validate(deck, byId, owned), legend = byId[deck.legend];
+    return { id: deck.id, name: deck.name, updated: deck.updated, counts: rep.counts, legal: rep.legal,
+      issues: rep.checks.filter(c => !c.ok && c.level === "error").length,
+      missing: rep.missing.reduce((a, m) => a + m.need - m.have, 0),
+      legend: legend ? { name: legend.name, image: legend.image } : null, domains: legend ? legend.domains : [] };
+  }
+
+  function exportText(deck, byId) {
+    const lines = m => {
+      const agg = new Map();
+      for (const [cid, q] of Object.entries(m || {})) if (byId[cid]) agg.set(byId[cid].name, (agg.get(byId[cid].name) || 0) + q);
+      return [...agg].map(([n, q]) => `${q} ${n}`);
+    };
+    let out = [];
+    if (byId[deck.legend]) out.push("Legend:", "1 " + byId[deck.legend].name, "");
+    if (byId[deck.champion]) out.push("Champion:", "1 " + byId[deck.champion].name, "");
+    out.push("MainDeck:", ...lines(deck.main), "");
+    out.push("Battlefields:", ...(deck.battlefields || []).filter(b => byId[b]).map(b => `1 ${byId[b].name}`), "");
+    out.push("Runes:", ...lines(deck.runes), "");
+    if (Object.keys(deck.side || {}).length) out.push("Sideboard:", ...lines(deck.side));
+    return out.join("\n").trim() + "\n";
+  }
+
+  function importText(text, byId) {
+    const groups = new Map();
+    for (const c of Object.values(byId)) if (c.kind !== "token") { const n = norm(c.name); if (!groups.has(n)) groups.set(n, []); groups.get(n).push(c); }
+    const deck = { name: "Imported deck", notes: "", legend: null, champion: null, battlefields: [], runes: {}, main: {}, side: {} };
+    const unknown = [];
+    let zone = null;
+    const heads = { legend: "legend", champion: "champion", "chosen champion": "champion", maindeck: "main", "main deck": "main", main: "main",
+      battlefields: "bf", battlefield: "bf", runes: "runes", rune: "runes", sideboard: "side", side: "side" };
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line.endsWith(":") && heads[norm(line.slice(0, -1))]) { zone = heads[norm(line.slice(0, -1))]; continue; }
+      const m = line.match(/^(\d+)\s*x?\s+(.+?)\s*$/i);
+      if (!m) { unknown.push(line); continue; }
+      const qty = parseInt(m[1], 10), printings = groups.get(norm(m[2]));
+      if (!printings) { unknown.push(line); continue; }
+      const c = bestPrinting(printings);
+      let z = zone;
+      if (z === null) z = { legend: "legend", battlefield: "bf", rune: "runes" }[c.kind] || "main";
+      if (z === "legend") deck.legend = c.id;
+      else if (z === "champion") deck.champion = c.id;
+      else if (z === "bf") deck.battlefields.push(c.id);
+      else { const key = { runes: "runes", side: "side", main: "main" }[z]; deck[key][c.id] = (deck[key][c.id] || 0) + qty; }
+    }
+    deck.battlefields = deck.battlefields.slice(0, 3);
+    return { deck, unknown };
+  }
+
+  // what is saved in the database (same cleaning as the old backend)
+  function cleanDeck(d) {
+    const qmap = m => { const o = {}; for (const [k, v] of Object.entries(m || {})) { const n = Math.max(0, Math.min(99, parseInt(v, 10) || 0)); if (n > 0) o[String(k)] = n; } return o; };
+    return {
+      name: ((d.name || "Untitled deck").trim().slice(0, 80)) || "Untitled deck",
+      notes: (d.notes || "").slice(0, 5000),
+      content: { legend: d.legend || null, champion: d.champion || null,
+        battlefields: [...new Set((d.battlefields || []).map(String))].slice(0, 3),
+        runes: qmap(d.runes), main: qmap(d.main), side: qmap(d.side) },
+    };
+  }
+
+  const api = { REGIONS, SET_ORDER, norm, kindOf, setSortKey, cmpKeys, cardFrom, bestPrinting, validate, summary, exportText, importText, cleanDeck };
+  root.RULES = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

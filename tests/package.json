@@ -1,0 +1,14 @@
+{
+  "name": "riftbound-hub-tests",
+  "version": "1.0.0",
+  "description": "Automated checks (database rules, deck rules, pages)",
+  "scripts": {
+    "test": "node sql_test.mjs && node parity_test.js fixtures/parity.json && node ui_test.js fixtures/parity.json",
+    "publish-test": "python publish_test.py <demo-data-folder>"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "jsdom": "^31.3.0"
+  },
+  "private": true
+}
