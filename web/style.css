@@ -154,3 +154,5 @@ header nav a#signOut{opacity:.7}
 
 .setpick{display:flex;gap:12px;align-items:stretch;padding:10px 14px;flex-wrap:wrap}.setpick select{min-width:300px;max-width:100%;font-size:15px;padding:8px}.setpick .setbar{flex:1;max-width:420px}
 .setbars:has(.setpick){display:block}
+
+.ccard{position:relative}.ignbtn{position:absolute;top:6px;right:6px;z-index:3;width:26px;height:26px;border-radius:50%;border:1px solid #555;background:rgba(15,18,28,.85);color:#ddd;cursor:pointer;padding:0;line-height:1;opacity:.55}.ccard:hover .ignbtn{opacity:1}.ignbtn:hover{background:#c0392b;color:#fff;border-color:#c0392b}.ignbtn[data-ign="0"]:hover{background:#2e8b57;border-color:#2e8b57}

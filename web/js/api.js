@@ -74,11 +74,11 @@
     if (mem.own) return mem.own;
     let rows;
     if (RB.shared) rows = RB.shared.collection;
-    else rows = await fetchAll(() => RB.connect().from("collection").select("card_id,normal,foil,max_override").order("card_id"));
+    else rows = await fetchAll(() => RB.connect().from("collection").select("card_id,normal,foil,max_override,ignored").order("card_id"));
     mem.own = new Map(rows.map(r => [r.card_id, r]));
     return mem.own;
   }
-  const setOwn = (id, patch) => { const o = mem.own; if (o) o.set(id, { card_id: id, normal: 0, foil: 0, max_override: null, ...(o.get(id) || {}), ...patch }); };
+  const setOwn = (id, patch) => { const o = mem.own; if (o) o.set(id, { card_id: id, normal: 0, foil: 0, max_override: null, ignored: false, ...(o.get(id) || {}), ...patch }); };
 
   // ---------- decks ----------
   const gameOf = r => r.game || "riftbound";
@@ -113,6 +113,7 @@
     const base = imageBase(), usage = usageOf(drows, game);
     const cards = cat.map(r => {
       const c = g.cardFrom(r, o.get(r.id), base), u = usage[r.id];
+      c.ignored = !!(o.get(r.id) || {}).ignored;
       c.used = u ? u.qty : 0; c.used_in = u ? u.decks : [];
       return c;
     });
@@ -127,7 +128,8 @@
   RB.filterCards = function (list, { set_id = "", status = "all", q = "" } = {}) {
     q = (q || "").trim().toLowerCase();
     const out = list.filter(c => {
-      if (set_id && (set_id.startsWith("grp:") ? !(root.RULES_OP && root.RULES_OP.groupOf(c.set_id) === set_id.slice(4)) : c.set_id !== set_id)) return false;
+      if ((set_id === "ignored") !== !!c.ignored) return false;       // ignored cards only show in the 'Ignored' view
+      if (set_id && set_id !== "ignored" && (set_id.startsWith("grp:") ? !(root.RULES_OP && root.RULES_OP.groupOf(c.set_id) === set_id.slice(4)) : c.set_id !== set_id)) return false;
       if (q && !c.name.toLowerCase().includes(q) && !(c.number_text || "").toLowerCase().includes(q)) return false;
       switch (status) {
         case "owned": return c.total > 0;
@@ -148,15 +150,19 @@
 
   RB.sets = async function () {
     const agg = {};
+    let ign = 0;
     for (const c of (await context()).cards) {
+      if (c.ignored) { ign++; continue; }
       const s = (agg[c.set_id] ||= { set_id: c.set_id, label: c.set_label, cards: 0, owned: 0, copies: 0, target: 0, foils: 0 });
       s.cards++; if (c.total > 0) s.owned++; s.copies += Math.min(c.total, c.max); s.target += c.max; s.foils += c.foil;
     }
-    const g = G(); return Object.values(agg).sort((a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)));
+    const g = G(), out = Object.values(agg).sort((a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)));
+    out.ignored = ign; return out;
   };
   RB.stats = async function (game) {
     const { cards } = await context(game), rows = await deckRows(game);
-    return { cards: cards.length, owned: cards.filter(c => c.total > 0).length, copies: cards.reduce((a, c) => a + c.total, 0), decks: rows.length };
+    const act = cards.filter(c => !c.ignored);
+    return { cards: act.length, owned: act.filter(c => c.total > 0).length, copies: act.reduce((a, c) => a + c.total, 0), decks: rows.length };
   };
 
   // one card, with the freshest counts (used by the scanner so it never needs the whole collection)
@@ -165,7 +171,7 @@
     if (!row) return null;
     const g = G();
     if (fresh && !RB.shared) {
-      const r = must(await RB.connect().from("collection").select("card_id,normal,foil,max_override").eq("card_id", id).maybeSingle());
+      const r = must(await RB.connect().from("collection").select("card_id,normal,foil,max_override,ignored").eq("card_id", id).maybeSingle());
       if (mem.own) { if (r) mem.own.set(id, r); else mem.own.delete(id); }
       return g.cardFrom(row, r || {}, imageBase());
     }
@@ -232,6 +238,13 @@
       RB.flush().then(() => { if (pend.size && !confirm("Your last changes could not be saved yet. Leave anyway?")) return; pend.clear(); location.href = href; });
     }, true);
   }
+  RB.setIgnored = async function (id, v) {
+    const ctx = mem.lastCtx && mem.lastCtx[RB.game], c = ctx && ctx.byId[id];
+    await own(); setOwn(id, { ignored: !!v }); if (c) c.ignored = !!v;
+    try { must(await RB.connect().rpc("set_ignored", { p_card: id, p_ignored: !!v })); }
+    catch (e) { setOwn(id, { ignored: !v }); if (c) c.ignored = !v; throw e; }
+    return c;
+  };
   RB.setMax = async function (id, v) {
     const n = parseInt(v, 10) || null;
     must(await RB.connect().rpc("set_max", { p_card: id, p_max: n }));
