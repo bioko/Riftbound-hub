@@ -18,7 +18,7 @@ import requests
 from PIL import Image
 
 from . import db, recognizer
-from .config import DATA_DIR, DEFAULT_MAX, SMALL_MAX_TYPES, image_path
+from .config import DATA_DIR, image_path, max_copies_for
 
 
 API = "https://api.riftcodex.com"
@@ -79,9 +79,6 @@ def normalise(raw):
         num_text = parts[1]
     m = re.match(r"\d+", str(num_text or ""))
     number = int(m.group()) if m else None
-    mx = next((v for k, v in SMALL_MAX_TYPES.items() if k in ctype.lower()), None)
-    if mx is None and orientation.lower() == "landscape":
-        mx = SMALL_MAX_TYPES["battlefield"]  # battlefields are the landscape cards
     return {
         "id": rid,
         "name": raw.get("name") or rid,
@@ -92,7 +89,7 @@ def normalise(raw):
         "type": ctype,
         "rarity": rarity,
         "orientation": orientation,
-        "max_copies": mx or DEFAULT_MAX,
+        "max_copies": max_copies_for(ctype, orientation),
         "image_url": media.get("image_url"),
         "raw": json.dumps(raw),
         "energy": attrs.get("energy"), "might": attrs.get("might"), "power": attrs.get("power"),
@@ -182,7 +179,7 @@ def main():
             print("Cards per set:", dict(by_set))
             print("Card types seen:", dict(by_type))
             print("Supertypes seen:", dict(collections.Counter(c["supertype"] or "(none)" for c in cards)))
-            print("Copy limits:", dict(by_max), "<- check legends/battlefields are 2; fix in the UI if not")
+            print("Copy limits:", dict(by_max), "<- legends/battlefields 1, runes 6, others 3")
         from . import custom
         custom.import_images(conn)
         reindex(conn)

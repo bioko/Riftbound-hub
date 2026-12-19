@@ -12,7 +12,7 @@ import re
 
 from PIL import Image
 
-from .config import DEFAULT_MAX, IMG_DIR, image_path
+from .config import IMG_DIR, image_path, max_copies_for
 
 RUNE_RE = re.compile(r"^([a-z]{2,4})-r(\d{2})([a-z])$")
 COLOURS = {1: "Fury", 2: "Calm", 3: "Mind", 4: "Body", 5: "Chaos", 6: "Order"}
@@ -45,7 +45,7 @@ def import_images(conn, verbose=True):
                                      max_copies,raw,supertype,domains,tags,alt_art,overnumbered,signature)
                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0,0)""",
                 (cid, f"{colour} Rune", set_id, labels.get(set_id, set_id), num, f"R{num:02d}{var}", "Rune",
-                 "Promo" if var == "b" else "Rune", "portrait", DEFAULT_MAX,
+                 "Promo" if var == "b" else "Rune", "portrait", max_copies_for("Rune"),
                  json.dumps({"custom": True, "file": p.name}), "Basic", json.dumps([colour]), "[]"),
             )
             known.add(cid)

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>One Piece decks</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../style.css?v=7"></head><body data-root="../" data-game="onepiece" data-shareable>
+<header><h1>One Piece</h1><nav><a data-site="index.html" href="#" title="All games">⌂ Games</a><a  data-site="onepiece/collection.html" href="#">Collection</a><a class="on" data-site="onepiece/decks.html" href="#">Decks</a></nav></header>
+<div class="filters">
+  <input type="text" id="newName" placeholder="New deck name…" size="26">
+  <button id="createBtn" class="primary">Create deck</button>
+  <button id="importBtn">Import from text</button>
+  <span id="msg" class="hint" style="align-self:center"></span>
+</div>
+<div id="decks" class="deckgrid"></div>
+<div id="modal" class="popup hidden"><div class="modalbox">
+  <h3 id="mTitle" style="margin-top:0"></h3>
+  <input type="text" id="mName" placeholder="Deck name" style="width:100%;margin-bottom:8px">
+  <textarea id="mText" rows="14" style="width:100%" placeholder="Legend:&#10;1 Card name&#10;&#10;MainDeck:&#10;3 Card name&#10;…"></textarea>
+  <div class="pbtns"><button id="mOk" class="primary">Import</button><button id="mCancel">Close</button></div>
+  <div id="mInfo" class="hint"></div>
+</div></div>
+<script src="../js/vendor/supabase.js"></script>
+<script src="../js/config.js"></script><script src="../js/rules.js"></script><script src="../js/rules-op.js"></script><script src="../js/api.js"></script><script src="../js/boot.js"></script>
+<script src="../riftbound/decks.js"></script></body></html>

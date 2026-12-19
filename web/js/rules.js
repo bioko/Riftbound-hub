@@ -191,7 +191,23 @@
     };
   }
 
-  const api = { REGIONS, SET_ORDER, norm, kindOf, setSortKey, cmpKeys, cardFrom, bestPrinting, validate, summary, exportText, importText, cleanDeck };
+  // how a stored deck row becomes the deck object the editor works on, and which cards count as "used in a deck"
+  const deckFromRow = r => {
+    const c = r.content || {};
+    return { id: r.id, name: r.name, notes: r.notes || "", updated: r.updated_at, legend: c.legend || null, champion: c.champion || null,
+      battlefields: c.battlefields || [], runes: c.runes || {}, main: c.main || {}, side: c.side || {} };
+  };
+  const deckCards = d => {            // [card id, copies] — runes are not counted
+    const out = [];
+    if (d.legend) out.push([d.legend, 1]);
+    if (d.champion) out.push([d.champion, 1]);
+    (d.battlefields || []).forEach(b => out.push([b, 1]));
+    for (const m of [d.main, d.side]) for (const [cid, q] of Object.entries(m || {})) out.push([cid, q]);
+    return out;
+  };
+  const key = c => norm(c.name);      // "the same card" for ownership checks: same name, any printing
+
+  const api = { deckFromRow, deckCards, key, REGIONS, SET_ORDER, norm, kindOf, setSortKey, cmpKeys, cardFrom, bestPrinting, validate, summary, exportText, importText, cleanDeck };
   root.RULES = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

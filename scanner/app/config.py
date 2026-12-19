@@ -22,8 +22,17 @@ if (DATA_ROOT / "collection.db").exists() and not DB_PATH.exists():
 IMG_DIR.mkdir(parents=True, exist_ok=True)
 
 # Default copies kept per card, and for card types that are limited to fewer.
-DEFAULT_MAX = 6
-SMALL_MAX_TYPES = {"legend": 2, "battlefield": 2}
+DEFAULT_MAX = 3
+LIMITS = {"legend": 1, "battlefield": 1, "rune": 6}   # copies kept per card type; every other card: DEFAULT_MAX
+
+
+def max_copies_for(type_, orientation=""):
+    """Playset size of a Riftbound card: 1 legend / battlefield, 6 runes, 3 of everything else."""
+    t = (type_ or "").lower()
+    for k, v in LIMITS.items():
+        if k in t:
+            return v
+    return LIMITS["battlefield"] if (orientation or "").lower() == "landscape" else DEFAULT_MAX  # battlefields are the landscape cards
 
 
 def image_path(card_id: str) -> Path:

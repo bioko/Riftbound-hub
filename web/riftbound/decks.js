@@ -5,12 +5,12 @@ async function load() {
   const decks = await RB.listDecks();
   $("#decks").innerHTML = decks.length ? decks.map(d => `
     <div class="deckcard" data-id="${d.id}">
-      <div class="dimg">${d.legend && d.legend.image ? `<img src="${d.legend.image}" loading="lazy">` : `<div class="noleg">No legend yet</div>`}</div>
+      <div class="dimg">${d.legend && d.legend.image ? `<img src="${d.legend.image}" loading="lazy">` : `<div class="noleg">${RB.game === "onepiece" ? "No leader yet" : "No legend yet"}</div>`}</div>
       <div class="dinfo">
         <div class="dname">${esc(d.name)}</div>
         <div class="dmeta">${d.legend ? esc(d.legend.name) : "—"}</div>
         <div class="dmeta">${d.domains.map(x => `<span class="dom">${esc(x)}</span>`).join("")}</div>
-        <div class="dmeta">Main ${d.counts.main}/40 · Runes ${d.counts.runes}/12 · BF ${d.counts.battlefields}/3${d.counts.side ? ` · Side ${d.counts.side}` : ""}</div>
+        <div class="dmeta">${RB.game === "onepiece" ? `Main ${d.counts.main}/50` : `Main ${d.counts.main}/40 · Runes ${d.counts.runes}/12 · BF ${d.counts.battlefields}/3${d.counts.side ? ` · Side ${d.counts.side}` : ""}`}</div>
         <div class="dmeta">${d.legal ? `<span class="ok">✓ Legal</span>` : `<span class="bad">✕ ${d.issues} issue${d.issues > 1 ? "s" : ""}</span>`}
           ${d.missing ? `<span class="warn"> · missing ${d.missing} card${d.missing > 1 ? "s" : ""}</span>` : ""}</div>
         <div class="dmeta">Edited ${esc(new Date(d.updated).toLocaleString())}</div>
@@ -40,7 +40,7 @@ $("#decks").addEventListener("click", async e => {
 });
 
 $("#importBtn").onclick = () => {
-  $("#mTitle").textContent = "Import a decklist"; $("#mInfo").textContent = "One card per line, e.g. “3 Gust”. Section headers (Legend:, MainDeck:, Battlefields:, Runes:, Sideboard:) are optional.";
+  $("#mTitle").textContent = "Import a decklist"; $("#mInfo").textContent = RB.game === "onepiece" ? "One card per line, e.g. “1xOP01-001” (the Leader first), “4xOP01-016” or “4 Nami”." : "One card per line, e.g. “3 Gust”. Section headers (Legend:, MainDeck:, Battlefields:, Runes:, Sideboard:) are optional.";
   $("#modal").classList.remove("hidden");
 };
 $("#mCancel").onclick = () => $("#modal").classList.add("hidden");

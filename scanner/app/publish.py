@@ -16,7 +16,7 @@ import requests
 from PIL import Image
 
 from . import custom, db
-from .config import DATA_DIR, ROOT, image_path
+from .config import DATA_DIR, ROOT, image_path, max_copies_for
 
 BUCKET, PREFIX = "cards", "riftbound"
 THUMB = 420            # longest side of the pictures the website downloads (the scanner keeps its own bigger copies)
@@ -41,7 +41,8 @@ def row_for(c, has_pic):
     j = lambda v: list(v or [])   # db.catalog() already decoded the JSON columns
     return {"id": c["id"], "name": c["name"], "set_id": c["set_id"], "set_label": c["set_label"], "number": c["number"],
             "number_text": c["number_text"], "type": c["type"], "rarity": c["rarity"], "orientation": c["orientation"],
-            "max_copies": c["max_copies"], "energy": c["energy"], "might": c["might"], "power": c["power"],
+            "max_copies": max_copies_for(c["type"], c["orientation"]),   # always from the current rules, never a stale local value
+             "energy": c["energy"], "might": c["might"], "power": c["power"],
             "supertype": c["supertype"], "domains": j(c["domains"]), "tags": j(c["tags"]),
             "alt_art": bool(c["alt_art"]), "overnumbered": bool(c["overnumbered"]), "signature": bool(c["signature"]),
             "clean_name": c["clean_name"], "image_path": f"{PREFIX}/{c['id']}.jpg" if has_pic else None}

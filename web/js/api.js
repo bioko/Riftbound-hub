@@ -2,9 +2,13 @@
 (function (root) {
   const CFG = root.RB_CONFIG || {};
   const R = root.RULES;
-  const RB = { cfg: CFG, sb: null, user: null, readOnly: false, shared: null };
+  const RB = { cfg: CFG, sb: null, user: null, readOnly: false, shared: null, game: "riftbound" };
+  // each game has its own rules module (card mapping, deck rules, sorting)
+  const rules = game => (game === "onepiece" && root.RULES_OP) ? root.RULES_OP : R;
+  const G = game => rules(game || RB.game);
+  RB.setGame = g => { RB.game = g || "riftbound"; };
   let _ok; RB.ready = new Promise(r => { _ok = r; }); RB._ok = () => _ok();
-  const mem = { catalog: null, own: null, decks: null };
+  const mem = { catalog: {}, own: null, decks: null };
   const PAGE = 1000;                       // Supabase returns at most 1000 rows per request
 
   const must = ({ data, error }) => { if (error) throw new Error(error.message || String(error)); return data; };
@@ -20,6 +24,15 @@
   const imageBase = () => (CFG.SUPABASE_URL || "").replace(/\/$/, "") + "/storage/v1/object/public/cards/";
 
   // ---------- connection / auth ----------
+  // tolerate "abcd.supabase.co", stray spaces/quotes, or a pasted dashboard/REST address
+  const cleanUrl = u => {
+    u = String(u || "").trim().replace(/^["']|["']$/g, "");
+    if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+    const m = u.match(/^(https?:\/\/[^/?#]+)/i);
+    return m ? m[1] : u;
+  };
+  CFG.SUPABASE_URL = cleanUrl(CFG.SUPABASE_URL);
+  CFG.SUPABASE_ANON_KEY = String(CFG.SUPABASE_ANON_KEY || "").trim();
   RB.configured = () => !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && !/YOUR[-_ ]/i.test(CFG.SUPABASE_URL + CFG.SUPABASE_ANON_KEY));
   RB.connect = function () {
     if (!RB.sb) RB.sb = (CFG._client) || root.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -39,18 +52,20 @@
   RB.signOut = async () => { await RB.connect().auth.signOut(); RB.user = null; mem.own = mem.decks = null; };
 
   // ---------- catalogue ----------
-  const CKEY = "rb_catalog_v1", TTL = 15 * 60 * 1000;
-  RB.catalog = async function (force) {
-    if (mem.catalog && !force) return mem.catalog;
+  const CKEY = "rb_catalog_v2_", TTL = 15 * 60 * 1000;
+  const COLS = "id,name,set_id,set_label,number,number_text,type,rarity,orientation,max_copies,energy,might,power,supertype,domains,tags,alt_art,overnumbered,signature,image_path,game,extra";
+  RB.catalog = async function (force, game) {
+    game = game || RB.game;
+    if (mem.catalog[game] && !force) return mem.catalog[game];
     if (!force) {
       try {
-        const c = JSON.parse(localStorage.getItem(CKEY) || "null");
-        if (c && Date.now() - c.t < TTL && c.rows.length) return (mem.catalog = c.rows);
+        const c = JSON.parse(localStorage.getItem(CKEY + game) || "null");
+        if (c && Date.now() - c.t < TTL && c.rows.length) return (mem.catalog[game] = c.rows);
       } catch (e) {}
     }
-    const rows = await fetchAll(() => RB.connect().from("cards").select("*").order("id"));
-    mem.catalog = rows;
-    try { localStorage.setItem(CKEY, JSON.stringify({ t: Date.now(), rows })); } catch (e) {}
+    const rows = await fetchAll(() => RB.connect().from("cards").select(COLS).eq("game", game).order("id"));
+    mem.catalog[game] = rows;
+    try { localStorage.setItem(CKEY + game, JSON.stringify({ t: Date.now(), rows })); } catch (e) {}
     return rows;
   };
 
@@ -66,24 +81,23 @@
   const setOwn = (id, patch) => { const o = mem.own; if (o) o.set(id, { card_id: id, normal: 0, foil: 0, max_override: null, ...(o.get(id) || {}), ...patch }); };
 
   // ---------- decks ----------
-  const deckFromRow = r => { const c = r.content || {}; return { id: r.id, name: r.name, notes: r.notes || "", updated: r.updated_at,
-    legend: c.legend || null, champion: c.champion || null, battlefields: c.battlefields || [], runes: c.runes || {}, main: c.main || {}, side: c.side || {} }; };
-  async function deckRows() {
+  const gameOf = r => r.game || "riftbound";
+  async function deckRows(game) {
+    const all = await allDeckRows();
+    return all.filter(r => gameOf(r) === (game || RB.game));
+  }
+  async function allDeckRows() {
     if (mem.decks) return mem.decks;
     if (RB.shared) mem.decks = RB.shared.decks;
-    else mem.decks = must(await RB.connect().from("decks").select("id,name,notes,content,updated_at").order("updated_at", { ascending: false }));
+    else mem.decks = must(await RB.connect().from("decks").select("id,game,name,notes,content,updated_at").order("updated_at", { ascending: false }));
     return mem.decks;
   }
 
-  function usageOf(rows) {
-    const use = {};
+  function usageOf(rows, game) {
+    const g = G(game), use = {};
     for (const r of rows) {
-      const d = deckFromRow(r), per = new Map();
-      const bump = (cid, q) => per.set(cid, (per.get(cid) || 0) + q);
-      if (d.legend) bump(d.legend, 1);
-      if (d.champion) bump(d.champion, 1);
-      d.battlefields.forEach(b => bump(b, 1));
-      for (const m of [d.main, d.side]) for (const [cid, q] of Object.entries(m)) bump(cid, q);
+      const d = g.deckFromRow(r), per = new Map();
+      for (const [cid, q] of g.deckCards(d)) per.set(cid, (per.get(cid) || 0) + q);
       for (const [cid, q] of per) {
         const u = (use[cid] ||= { qty: 0, decks: [] });
         u.qty += q; u.decks.push({ id: d.id, name: d.name, qty: q });
@@ -92,16 +106,18 @@
     return use;
   }
 
-  async function context() {
-    const [cat, o, drows] = await Promise.all([RB.catalog(), own(), deckRows()]);
-    const base = imageBase(), usage = usageOf(drows);
+  async function context(game) {
+    game = game || RB.game;
+    const g = G(game);
+    const [cat, o, drows] = await Promise.all([RB.catalog(false, game), own(), deckRows(game)]);
+    const base = imageBase(), usage = usageOf(drows, game);
     const cards = cat.map(r => {
-      const c = R.cardFrom(r, o.get(r.id), base), u = usage[r.id];
+      const c = g.cardFrom(r, o.get(r.id), base), u = usage[r.id];
       c.used = u ? u.qty : 0; c.used_in = u ? u.decks : [];
       return c;
     });
     const byId = {}, owned = {};
-    cards.forEach(c => { byId[c.id] = c; owned[R.norm(c.name)] = (owned[R.norm(c.name)] || 0) + c.total; });
+    cards.forEach(c => { byId[c.id] = c; const k = g.key(c); owned[k] = (owned[k] || 0) + c.total; });
     return { cards, byId, owned };
   }
   RB.allCards = async () => (await context()).cards;
@@ -123,7 +139,7 @@
         default: return true;
       }
     });
-    const cmp = (a, b) => R.cmpKeys(R.setSortKey(a.set_id, a.set_label), R.setSortKey(b.set_id, b.set_label)) || (a.number || 0) - (b.number || 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    const g = G(), cmp = (a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)) || (a.number || 0) - (b.number || 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     return out.sort(cmp);
   };
   RB.cards = async opts => RB.filterCards((await context()).cards, opts);
@@ -134,10 +150,10 @@
       const s = (agg[c.set_id] ||= { set_id: c.set_id, label: c.set_label, cards: 0, owned: 0, copies: 0, target: 0, foils: 0 });
       s.cards++; if (c.total > 0) s.owned++; s.copies += Math.min(c.total, c.max); s.target += c.max; s.foils += c.foil;
     }
-    return Object.values(agg).sort((a, b) => R.cmpKeys(R.setSortKey(a.set_id, a.set_label), R.setSortKey(b.set_id, b.set_label)));
+    const g = G(); return Object.values(agg).sort((a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)));
   };
-  RB.stats = async function () {
-    const { cards } = await context(), rows = await deckRows();
+  RB.stats = async function (game) {
+    const { cards } = await context(game), rows = await deckRows(game);
     return { cards: cards.length, owned: cards.filter(c => c.total > 0).length, copies: cards.reduce((a, c) => a + c.total, 0), decks: rows.length };
   };
 
@@ -145,13 +161,14 @@
   RB.card = async function (id, { fresh = false } = {}) {
     const cat = await RB.catalog(), row = cat.find(r => r.id === id);
     if (!row) return null;
+    const g = G();
     if (fresh && !RB.shared) {
       const r = must(await RB.connect().from("collection").select("card_id,normal,foil,max_override").eq("card_id", id).maybeSingle());
       if (mem.own) { if (r) mem.own.set(id, r); else mem.own.delete(id); }
-      return R.cardFrom(row, r || {}, imageBase());
+      return g.cardFrom(row, r || {}, imageBase());
     }
     const o = await own();
-    return R.cardFrom(row, o.get(id), imageBase());
+    return g.cardFrom(row, o.get(id), imageBase());
   };
   RB.cardsByIds = async ids => (await Promise.all(ids.map(i => RB.card(i, { fresh: true })))).filter(Boolean);
 
@@ -183,45 +200,45 @@
 
   // ---------- decks ----------
   RB.listDecks = async function () {
-    const { byId, owned } = await context();
-    return (await deckRows()).map(r => R.summary(deckFromRow(r), byId, owned));
+    const { byId, owned } = await context(), g = G();
+    return (await deckRows()).map(r => g.summary(g.deckFromRow(r), byId, owned));
   };
   RB.getDeck = async function (id) {
     const row = (await deckRows()).find(r => String(r.id) === String(id));
     if (!row) return null;
-    const { byId, owned } = await context(), deck = deckFromRow(row);
-    return { deck, report: R.validate(deck, byId, owned) };
+    const { byId, owned } = await context(), g = G(), deck = g.deckFromRow(row);
+    return { deck, report: g.validate(deck, byId, owned) };
   };
   RB.saveDeck = async function (id, deck) {
-    const c = R.cleanDeck(deck);
+    const c = G().cleanDeck(deck);
     const row = must(await RB.connect().from("decks").update({ name: c.name, notes: c.notes, content: c.content }).eq("id", id)
-      .select("id,name,notes,content,updated_at").single());
-    mem.decks = (await deckRows()).filter(r => String(r.id) !== String(id)); mem.decks.unshift(row);
+      .select("id,game,name,notes,content,updated_at").single());
+    mem.decks = (await allDeckRows()).filter(r => String(r.id) !== String(id)); mem.decks.unshift(row);
     return RB.getDeck(id);
   };
   async function insertDeck(name, notes, content) {
-    const row = must(await RB.connect().from("decks").insert({ name, notes, content }).select("id,name,notes,content,updated_at").single());
-    mem.decks = [row, ...(await deckRows())];
+    const row = must(await RB.connect().from("decks").insert({ name, notes, content, game: RB.game }).select("id,game,name,notes,content,updated_at").single());
+    mem.decks = [row, ...(await allDeckRows())];
     return row.id;
   }
   RB.createDeck = async name => insertDeck((name || "New deck").trim().slice(0, 80) || "New deck", "", {});
   RB.importDeck = async function (text, name) {
-    const { byId } = await context(), { deck, unknown } = R.importText(text, byId);
+    const { byId } = await context(), g = G(), { deck, unknown } = g.importText(text, byId);
     deck.name = name || "Imported deck";
-    const c = R.cleanDeck(deck);
+    const c = g.cleanDeck(deck);
     return { id: await insertDeck(c.name, c.notes, c.content), unknown };
   };
   RB.duplicateDeck = async function (id) {
-    const d = (await RB.getDeck(id)).deck, c = R.cleanDeck({ ...d, name: (d.name + " (copy)").slice(0, 80) });
+    const d = (await RB.getDeck(id)).deck, c = G().cleanDeck({ ...d, name: (d.name + " (copy)").slice(0, 80) });
     return insertDeck(c.name, c.notes, c.content);
   };
   RB.deleteDeck = async function (id) {
     must(await RB.connect().from("decks").delete().eq("id", id));
-    mem.decks = (await deckRows()).filter(r => String(r.id) !== String(id));
+    mem.decks = (await allDeckRows()).filter(r => String(r.id) !== String(id));
   };
   RB.exportDeck = async function (id) {
     const g = await RB.getDeck(id); const { byId } = await context();
-    return R.exportText(g.deck, byId);
+    return G().exportText(g.deck, byId);
   };
 
   // ---------- account / sharing ----------
@@ -237,7 +254,7 @@
   RB.importCollection = async obj => must(await RB.connect().rpc("import_collection", { p_items: obj }));
   RB.importDecks = async function (list) {
     let n = 0;
-    for (const d of list) { const c = R.cleanDeck(d); await insertDeck(c.name, c.notes, c.content); n++; }
+    for (const d of list) { const c = R.cleanDeck(d); await insertDeck(c.name, c.notes, c.content); n++; }   // old local decks are Riftbound decks
     return n;
   };
   RB.reset = () => { mem.own = mem.decks = null; };
