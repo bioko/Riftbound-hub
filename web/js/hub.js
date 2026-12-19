@@ -5,17 +5,16 @@ const GAMES = [
   { id: "onepiece", name: "One Piece", emblem: "OP", status: "ready", accent: "#e0463a", url: "onepiece/collection.html", features: ["Collection", "Deck editor"] },
 ];
 function draw(stats) {
-  document.querySelector("#games").innerHTML = GAMES.map(g => {
+  document.querySelector("#games").innerHTML = GAMES.map((g, i) => {
     const ready = g.status === "ready", st = ready && stats && stats[g.id], tag = ready ? "a" : "div";
-    return `<${tag} ${ready ? `href="${esc(g.url)}"` : ""} class="pick ${ready ? "ready" : "soon"}" style="--accent:${esc(g.accent)}">
-      ${ready ? "" : `<span class="pbadge">Coming soon</span>`}
-      <div>
-        <div class="emblem">${esc(g.emblem || g.name[0])}</div>
+    return `<${tag} ${ready ? `href="${esc(g.url)}"` : ""} class="pick ${i % 2 ? "right" : "left"} ${ready ? "ready" : "soon"}" style="--accent:${esc(g.accent)}">
+      <div class="bg"></div>
+      <div class="info">
         <div class="pname">${esc(g.name)}</div>
         <div class="pfeat">${g.features.map(esc).join(" · ")}</div>
-        ${st ? `<div class="pstats"><div><b>${st.owned}<small style="font-size:14px;color:var(--dim)"> / ${st.cards}</small></b>cards owned</div><div><b>${st.copies}</b>copies</div><div><b>${st.decks}</b>deck${st.decks === 1 ? "" : "s"}</div></div>` : ""}
+        ${st ? `<div class="pstats"><div><b>${st.owned}<small style="font-size:12px;color:var(--dim)"> / ${st.cards}</small></b>cards owned</div><div><b>${st.copies}</b>copies</div><div><b>${st.decks}</b>deck${st.decks === 1 ? "" : "s"}</div></div>` : ""}
+        <span class="pgo">${ready ? "Open ▸" : "Coming soon"}</span>
       </div>
-      <span class="pbtn">${ready ? "Open" : "Coming soon"}</span>
     </${tag}>`;
   }).join("");
 }
