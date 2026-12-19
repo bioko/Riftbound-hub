@@ -5,6 +5,10 @@
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const CFG = window.RB_CONFIG || {}, LOCAL = !!window.RB_LOCAL;
   const ROOT = document.body.dataset.root || "";
+  if (!LOCAL && !document.querySelector('link[rel~="icon"]')) {            // tab icon: put favicon.png in the web folder
+    const l = document.createElement("link"); l.rel = "icon"; l.type = "image/png"; l.href = ROOT + "favicon.png"; document.head.appendChild(l);
+    const a = document.createElement("link"); a.rel = "apple-touch-icon"; a.href = ROOT + "favicon.png"; document.head.appendChild(a);
+  }
   if (document.body.dataset.game && window.RB) RB.setGame(document.body.dataset.game);
   const site = p => (LOCAL ? (CFG.SITE_URL || "").replace(/\/$/, "") + "/" : ROOT) + p;
   const params = new URLSearchParams(location.search), shareTok = params.get("share");

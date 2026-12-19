@@ -178,3 +178,8 @@ header nav a#signOut{opacity:.7}
 .dvtile img{width:100%;display:block;border-radius:6px;aspect-ratio:5/7;object-fit:cover;background:#000}
 .dvtile .qty{position:absolute;right:4px;bottom:4px;background:#000c;border:1px solid #fff5;border-radius:999px;min-width:24px;text-align:center;padding:1px 6px;font-weight:700}
 .dvtile .tname{font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dvbtns{margin:6px 0}
+
+/* logo before the site title — change --logo-size to resize it */
+:root{--logo-size:32px}
+header h1{display:flex;align-items:center;gap:10px}
+header h1 .logo{height:var(--logo-size);width:auto;display:block}
