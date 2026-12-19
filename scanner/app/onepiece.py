@@ -104,7 +104,7 @@ def series_options(html):
     sel = soup.find("select", attrs={"name": "series"}) or next((s for s in soup.find_all("select") if s.find("option", value=re.compile(r"^\d{5,}$"))), None)
     res = []
     for o in (sel.find_all("option") if sel else []):
-        v, t = (o.get("value") or "").strip(), o.get_text(" ", strip=True)
+        v, t = (o.get("value") or "").strip(), re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", o.get_text(" ", strip=True))).strip()
         if not v or not t:
             continue
         m = re.search(r"\[([A-Z0-9\-]+)\]\s*$", t)
