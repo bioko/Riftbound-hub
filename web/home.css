@@ -1,10 +1,12 @@
 /* Home page: two wallpapers cut by a diagonal, with the info on top of the pictures.
    Put your pictures in web/img/ : riftbound.jpg and onepiece.jpg (any size; ~1600px wide is plenty). Without them you get a colour gradient. */
 body.homepage{overflow:hidden;display:flex;flex-direction:column;height:100vh}
-.split{--cut-top:57%;--cut-bot:41%;position:relative;flex:1;min-height:0;background:#0b0e16;overflow:hidden}
+.split{--cut-top:57%;--cut-bot:41%;--gap:4px;position:relative;flex:1;min-height:0;background:#0b0e16;overflow:hidden}
 .pick{--accent:#4c8dff;position:absolute;inset:0;display:block;color:var(--txt);text-decoration:none;overflow:hidden}
 .pick.left{clip-path:polygon(0 0,var(--cut-top) 0,var(--cut-bot) 100%,0 100%)}
 .pick.right{clip-path:polygon(var(--cut-top) 0,100% 0,100% 100%,var(--cut-bot) 100%)}
+.split::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;background:#000;   /* black line along the diagonal */
+  clip-path:polygon(calc(var(--cut-top) - var(--gap)) 0,calc(var(--cut-top) + var(--gap)) 0,calc(var(--cut-bot) + var(--gap)) 100%,calc(var(--cut-bot) - var(--gap)) 100%)}
 .pick .bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .5s ease,filter .35s;filter:brightness(.82) saturate(1.05)}
 .pick.left .bg{background-image:url(img/riftbound.jpg),linear-gradient(135deg,#1f2c52,#6a2d86 60%,#e0463a);background-position:30% 30%}
 .pick.right .bg{background-image:url(img/onepiece.jpg),linear-gradient(225deg,#e8933a,#b3282d 55%,#2a1426);background-position:70% 40%}
@@ -32,6 +34,8 @@ body.homepage{overflow:hidden;display:flex;flex-direction:column;height:100vh}
   .pick{position:relative;inset:auto;flex:1;min-height:300px}
   .pick.left{clip-path:polygon(0 0,100% 0,100% calc(100% - 26px),0 100%);margin-bottom:-26px;z-index:1}
   .pick.right{clip-path:none}
+  .split::after{display:none}
+  .pick.right::before{content:"";position:absolute;inset:0;z-index:3;background:#000;pointer-events:none;clip-path:polygon(0 26px,100% 0,100% calc(var(--gap) * 2),0 calc(26px + var(--gap) * 2))}
   .pick.left .info{left:5%;bottom:34px}.pick.right .info{right:5%;top:auto;bottom:5%;left:5%}
   .pname{font-size:28px}
 }
