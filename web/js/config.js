@@ -1,6 +1,6 @@
 // ============ EDIT THESE 2 LINES (Supabase dashboard -> Project Settings -> API) ============
 window.RB_CONFIG = {
-  SUPABASE_URL: "Yhttps://zjfmbtggprvgnoottmak.supabase.co",          // e.g. https://abcdxyz.supabase.co
+  SUPABASE_URL: "https://zjfmbtggprvgnoottmak.supabase.co",          // e.g. https://abcdxyz.supabase.co
   SUPABASE_ANON_KEY: "sb_publishable_ydK-_mR2hSWG-HvStupaTg_ZANZ1w1-", // the "anon" / "publishable" key — it is meant to be public
 
   // Optional:
