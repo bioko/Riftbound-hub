@@ -21,7 +21,7 @@
     own = own || {}; const x = r.extra || {};
     const normal = own.normal || 0, foil = own.foil || 0, max = own.max_override || r.max_copies || 4, total = normal + foil;
     return {
-      id: r.id, name: r.name, set_id: r.set_id, set_label: r.set_label, number: r.number, number_text: r.number_text || "",
+      id: r.id, name: r.name, set_id: r.set_id, set_label: String(r.set_label || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(), number: r.number, number_text: r.number_text || "",
       type: r.type, rarity: r.rarity, orientation: r.orientation || "portrait", kind: (r.type || "").toLowerCase(), supertype: "",
       is_champion: false, energy: r.energy, might: null, power: r.power, domains: r.domains || [], tags: r.tags || [],
       alt_art: !!r.alt_art, overnumbered: false, signature: false,
