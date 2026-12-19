@@ -11,7 +11,7 @@ const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" d
 async function loadSets() {
   sets = await RB.sets();
   const all = sum(sets);
-  if (sets.length <= 8) {                      // few sets (Riftbound): one box per set
+  if (RB.game !== "onepiece" || !window.RULES_OP) {   // Riftbound: one box per set (whatever the number of sets)
     $("#setbars").innerHTML = bar("", "All sets", all) + sets.map(s => bar(s.set_id, `${s.label} (${s.set_id})`, s)).join("") + ignBar();
     document.querySelectorAll(".setbar").forEach(el => el.onclick = () => { setId = el.dataset.id; loadSets(); loadCards(); });
     return;

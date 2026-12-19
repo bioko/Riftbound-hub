@@ -9,8 +9,11 @@
     <p class="hint" style="margin-top:0">Anyone with the link can <b>see</b> your collection and decklists (never change them). Switch it off or make a new link at any time.</p>
     <label><input type="checkbox" id="shareOn"> Sharing is on</label>
     <div id="shareBox" class="hidden" style="margin-top:10px">
-      <input type="text" id="shareUrl" readonly style="width:100%">
-      <div class="pbtns" style="margin-top:8px"><button id="copyShare" class="primary">Copy link</button><button id="newShare">Make a new link (old one stops working)</button></div>
+      <div class="hint" style="margin:0 0 4px">Riftbound</div>
+      <div class="controls"><input type="text" id="shareUrl" readonly style="flex:1"><button id="copyShare" class="primary">Copy</button></div>
+      <div class="hint" style="margin:10px 0 4px">One Piece</div>
+      <div class="controls"><input type="text" id="shareUrlOp" readonly style="flex:1"><button id="copyShareOp" class="primary">Copy</button></div>
+      <div class="pbtns" style="margin-top:10px"><button id="newShare">Make new links (the old ones stop working)</button></div>
     </div></section>
   <section><h3>Import from the old local version</h3>
     <p class="hint" style="margin-top:0">Run <code>./run.sh export-old</code> in the scanner folder; it writes <code>old_collection.json</code>. Choose that file here. Counts of the cards in the file are <b>set</b> to the values in the file; your decks are added as new decks.</p>
