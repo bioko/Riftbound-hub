@@ -47,7 +47,7 @@ function tile(c, { qty = 0, zone } = {}) {
   if (zone === "main") side.push(`<button data-act="add" title="Add one">+</button>`);
   if (printings(c).length > 1) side.push(`<button data-act="ver" title="Switch art / version">⟳</button>`);
   return `<div class="tile" data-id="${esc(c.id)}" data-zone="${zone}">
-    <div class="imgwrap">${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+    <div class="imgwrap"><button class="zoombtn" data-zoom title="Zoom">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
       ${c.energy != null && !isLeader(c) ? `<span class="cost">${c.energy}</span>` : ""}${qty ? `<span class="qty${bad}" title="${bad ? "You own " + (owned[key(c)] || 0) : ""}">${qty}</span>` : ""}
       <div class="tbtns"><button data-act="rm" title="Remove one">×</button></div><div class="abtns">${side.join("")}</div></div>
     <div class="tname" title="${esc(c.name)}">${esc(c.name)}</div><div class="tcode">${esc(c.id)}</div></div>`;
@@ -96,7 +96,7 @@ function renderPool() {
   $("#pool").innerHTML = list.slice(0, poolLimit).map(c => {
     const inDeck = isLeader(c) ? (deck.leader && key(byId[deck.leader]) === key(c) ? 1 : 0) : copiesOf(key(c)), own = owned[key(c)] || 0;
     return `<div class="tile ${inDeck >= 4 ? "maxed" : ""}" data-id="${esc(c.id)}" data-zone="pool" title="${esc(c.name)}">
-      <div class="imgwrap">${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+      <div class="imgwrap"><button class="zoombtn" data-zoom title="Zoom">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
       ${c.energy != null && !isLeader(c) ? `<span class="cost">${c.energy}</span>` : ""}${inDeck ? `<span class="qty">${inDeck}</span>` : ""}<span class="own${own ? "" : " none"}">own ${own}</span></div>
       <div class="tname">${esc(c.name)}</div><div class="tcode">${esc(key(c))}</div></div>`;
   }).join("") || `<div class="hint" style="padding:12px"><b>No card matches</b> <button id="clearFilters" style="margin-left:8px">Clear all filters</button></div>`;
@@ -104,7 +104,9 @@ function renderPool() {
 }
 
 document.addEventListener("click", e => {
-  if (e.target.id === "clearFilters") { $("#q").value = ""; $("#ptype").value = ""; $("#pdom").value = ""; $("#pset").value = ""; $("#fit").checked = false; $("#ownedOnly").checked = false; poolLimit = 100; return renderPool(); }
+  const zb = e.target.closest("[data-zoom]");
+  if (zb) { const zt = zb.closest("[data-id]"), zc = byId[zt.dataset.id]; return RB.zoom(zc, [...document.querySelectorAll(".tile[data-id]")].map(n => byId[n.dataset.id]).filter(Boolean)); }
+    if (e.target.id === "clearFilters") { $("#q").value = ""; $("#ptype").value = ""; $("#pdom").value = ""; $("#pset").value = ""; $("#fit").checked = false; $("#ownedOnly").checked = false; poolLimit = 100; return renderPool(); }
   const pick = e.target.closest("[data-act=pick-leader]");
   if (pick) { $("#ptype").value = "leader"; $("#fit").checked = false; poolLimit = 100; renderPool(); return $("#pool").scrollIntoView({ block: "nearest" }); }
   const t = e.target.closest(".tile"); if (!t || !t.dataset.id) return;

@@ -37,6 +37,24 @@ def load_env():
     return url, key
 
 
+def card_text(c):
+    """Rules text / flavour from the Riftcodex record saved at sync time (field names are guessed defensively)."""
+    try:
+        raw = json.loads(c.get("raw") or "{}")
+    except ValueError:
+        return {}
+    def pick(*keys):
+        for k in keys:
+            v = raw.get(k)
+            if isinstance(v, dict):
+                v = v.get("plain") or v.get("text") or v.get("rich")
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+        return ""
+    out = {"text": pick("text", "effect", "ability", "rules_text", "description"), "flavor": pick("flavour_text", "flavor_text", "flavour", "flavor")}
+    return {k: v for k, v in out.items() if v}
+
+
 def row_for(c, has_pic):
     j = lambda v: list(v or [])   # db.catalog() already decoded the JSON columns
     return {"id": c["id"], "name": c["name"], "set_id": c["set_id"], "set_label": c["set_label"], "number": c["number"],
@@ -45,7 +63,7 @@ def row_for(c, has_pic):
              "energy": c["energy"], "might": c["might"], "power": c["power"],
             "supertype": c["supertype"], "domains": j(c["domains"]), "tags": j(c["tags"]),
             "alt_art": bool(c["alt_art"]), "overnumbered": bool(c["overnumbered"]), "signature": bool(c["signature"]),
-            "clean_name": c["clean_name"], "image_path": f"{PREFIX}/{c['id']}.jpg" if has_pic else None}
+            "clean_name": c["clean_name"], "extra": card_text(c), "image_path": f"{PREFIX}/{c['id']}.jpg" if has_pic else None}
 
 
 def main(argv=None):

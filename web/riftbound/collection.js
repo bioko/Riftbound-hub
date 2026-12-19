@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-let setId = "", sets = [];
+let setId = "", sets = [], shownById = {};
 
 const sum = list => list.reduce((a, s) => ({ cards: a.cards + s.cards, owned: a.owned + s.owned, copies: a.copies + s.copies, target: a.target + s.target }), { cards: 0, owned: 0, copies: 0, target: 0 });
 const nice = s => String(s.label || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/^(BOOSTER PACK|EXTRA BOOSTER|PREMIUM BOOSTER|STARTER DECK EX|STARTER DECK|ULTRA DECK)\s*/i, "").replace(/\s*[\(\[][^)\]]*[\)\]]\s*$/, "").replace(/^-+|-+$/g, "").trim();
@@ -40,25 +40,28 @@ function usedBadge(c) {
 }
 
 function cardHtml(c) {
-  const cls = c.total === 0 ? "none" : c.foil >= c.max ? "gold" : c.total >= c.max ? "full" : "";
+  const op = RB.game === "onepiece";                                  // One Piece cards are printed either foil or not: one counter
+  const cls = c.total === 0 ? "none" : !op && c.foil >= c.max ? "gold" : c.total >= c.max ? "full" : "";
   return `<div class="ccard ${cls}" data-id="${c.id}">
     ${c.image ? `<img loading="lazy" src="${c.image}" class="${c.orientation === "landscape" ? "land" : ""}">` : `<div style="aspect-ratio:5/7"></div>`}
     ${RB.readOnly ? "" : c.ignored ? `<button class="ignbtn" data-ign="0" title="Stop ignoring this card">↺</button>` : `<button class="ignbtn" data-ign="1" title="Ignore this card (reprint: not counted in the completion %)">✕</button>`}
     ${usedBadge(c)}
     <div class="cname" title="${c.name}">${c.name}</div>
     <div class="cmeta"><span>${c.set_id} #${c.number_text}</span><span class="maxbtn" style="cursor:pointer" title="Change copy limit">${c.total}/${c.max} ✎</span></div>
-    <div class="counter"><button data-d="n-">−</button><span>${c.normal}</span><button data-d="n+">+</button><small>normal</small></div>
-    <div class="counter foilrow"><button data-d="f-">−</button><span>${c.foil}</span><button data-d="f+">+</button><small>foil</small></div></div>`;
+    ${op ? `<div class="counter"><button data-d="n-">−</button><span>${c.total}</span><button data-d="n+">+</button><small>owned</small></div>`
+      : `<div class="counter"><button data-d="n-">−</button><span>${c.normal}</span><button data-d="n+">+</button><small>normal</small></div>
+    <div class="counter foilrow"><button data-d="f-">−</button><span>${c.foil}</span><button data-d="f+">+</button><small>foil</small></div>`}</div>`;
 }
 
 async function loadCards() {
   const cards = await RB.cards({ set_id: setId, status: $("#status").value, q: $("#q").value });
+  shownById = Object.fromEntries(cards.map(x => [x.id, x]));
   $("#summary").textContent = `${cards.length} cards shown`;
   $("#grid").innerHTML = cards.map(cardHtml).join("");
 }
 
 $("#grid").addEventListener("click", async e => {
-  const el = e.target.closest(".ccard"); if (!el || RB.readOnly) return;
+  const el = e.target.closest(".ccard"); if (!el) return;
   const id = el.dataset.id, d = e.target.dataset.d;
   let c;
   if (e.target.dataset.ign !== undefined) {          // add to / remove from the Ignore list
@@ -67,10 +70,17 @@ $("#grid").addEventListener("click", async e => {
     const n = document.querySelectorAll("#grid .ccard").length; $("#summary").textContent = `${n} cards shown`;
     return;
   }
+  if (e.target.tagName === "IMG") {                   // click on the picture: zoom
+    const all = [...document.querySelectorAll("#grid .ccard")].map(n => shownById[n.dataset.id]).filter(Boolean);
+    return RB.zoom(shownById[id], all);
+  }
+  if (RB.readOnly) return;
   try {
     if (d) {
       const dn = d === "n+" ? 1 : d === "n-" ? -1 : 0, df = d === "f+" ? 1 : d === "f-" ? -1 : 0;
-      c = RB.adjustFast(id, dn, df) || await RB.adjust(id, dn, df);       // instant; saved online a few seconds after you stop clicking
+      const shown = +el.querySelector(".counter span").textContent;
+      c = RB.adjustFast(id, dn, df) || await RB.adjust(id, dn, df);
+      if (RB.game === "onepiece" && dn < 0 && c.total === shown && c.foil > 0) c = RB.adjustFast(id, 0, -1) || c;   // old foil copies counted before this change       // instant; saved online a few seconds after you stop clicking
     } else if (e.target.classList.contains("maxbtn")) {
       const v = prompt("Max copies to keep for this card (empty = default):"); if (v === null) return;
       c = await RB.setMax(id, v);
@@ -79,6 +89,7 @@ $("#grid").addEventListener("click", async e => {
   el.outerHTML = cardHtml(c);
   loadSetsSoon();
 });
+if (RB.game === "onepiece") [...document.querySelectorAll("#status option")].forEach(o => { if (/^foil/.test(o.value)) o.remove(); });
 $("#status").onchange = loadCards;
 let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(loadCards, 200); };
 RB.onSync = (st, n, err) => {

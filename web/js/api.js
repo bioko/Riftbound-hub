@@ -113,6 +113,7 @@
     const base = imageBase(), usage = usageOf(drows, game);
     const cards = cat.map(r => {
       const c = g.cardFrom(r, o.get(r.id), base), u = usage[r.id];
+      c.extra = r.extra || {};
       c.ignored = !!(o.get(r.id) || {}).ignored;
       c.used = u ? u.qty : 0; c.used_in = u ? u.decks : [];
       return c;
