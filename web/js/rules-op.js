@@ -12,6 +12,9 @@
     const m = String(setId).match(/^([A-Z]+?)(\d*)$/), g = m ? GROUPS.indexOf(m[1]) : -1;
     return [g < 0 ? 99 : g, m && m[2] ? parseInt(m[2], 10) : 0, String(setId)];
   }
+  // groups for the set picker
+  const GROUP_LABELS = { OP: "Booster packs (OP)", EB: "Extra boosters (EB)", PRB: "Premium boosters (PRB)", ST: "Starter decks (ST)", P: "Promos & other" };
+  const groupOf = setId => { const m = String(setId).match(/^([A-Z]+?)\d*$/), g = m ? m[1] : "P"; return GROUP_LABELS[g] ? g : "P"; };
   const cmpKeys = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; };
 
   function cardFrom(r, own, imageBase) {
@@ -110,7 +113,7 @@
       content: { leader: d.leader || null, main } };
   }
 
-  const api = { baseOf, key, setSortKey, cmpKeys, cardFrom, bestPrinting, deckFromRow, deckCards, validate, summary, exportText, importText, cleanDeck };
+  const api = { GROUP_LABELS, groupOf, baseOf, key, setSortKey, cmpKeys, cardFrom, bestPrinting, deckFromRow, deckCards, validate, summary, exportText, importText, cleanDeck };
   root.RULES_OP = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

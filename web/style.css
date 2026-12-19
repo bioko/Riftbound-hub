@@ -151,3 +151,6 @@ header nav a#signOut{opacity:.7}
 .acct section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
 .acct h3{margin:0 0 10px}
 .acct input[type=text]{width:100%}
+
+.setpick{display:flex;gap:12px;align-items:stretch;padding:10px 14px;flex-wrap:wrap}.setpick select{min-width:300px;max-width:100%;font-size:15px;padding:8px}.setpick .setbar{flex:1;max-width:420px}
+.setbars:has(.setpick){display:block}

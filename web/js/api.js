@@ -127,7 +127,7 @@
   RB.filterCards = function (list, { set_id = "", status = "all", q = "" } = {}) {
     q = (q || "").trim().toLowerCase();
     const out = list.filter(c => {
-      if (set_id && c.set_id !== set_id) return false;
+      if (set_id && (set_id.startsWith("grp:") ? !(root.RULES_OP && root.RULES_OP.groupOf(c.set_id) === set_id.slice(4)) : c.set_id !== set_id)) return false;
       if (q && !c.name.toLowerCase().includes(q) && !(c.number_text || "").toLowerCase().includes(q)) return false;
       switch (status) {
         case "owned": return c.total > 0;

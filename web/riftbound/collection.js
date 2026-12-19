@@ -1,15 +1,34 @@
 const $ = s => document.querySelector(s);
 let setId = "", sets = [];
 
-async function loadSets() {
-  sets = await RB.sets();
-  const all = sets.reduce((a, s) => ({ cards: a.cards + s.cards, owned: a.owned + s.owned, copies: a.copies + s.copies, target: a.target + s.target }), { cards: 0, owned: 0, copies: 0, target: 0 });
-  const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" data-id="${id}"><b>${label}</b>
+const sum = list => list.reduce((a, s) => ({ cards: a.cards + s.cards, owned: a.owned + s.owned, copies: a.copies + s.copies, target: a.target + s.target }), { cards: 0, owned: 0, copies: 0, target: 0 });
+const nice = s => String(s.label || "").replace(/^(BOOSTER PACK|EXTRA BOOSTER|PREMIUM BOOSTER|STARTER DECK EX|STARTER DECK|ULTRA DECK)\s*/i, "").replace(/\s*[\(\[][^)\]]*[\)\]]\s*$/, "").replace(/^-+|-+$/g, "").trim();
+const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" data-id="${id}"><b>${label}</b>
     <div class="bar"><i style="width:${s.target ? (100 * s.copies / s.target) : 0}%"></i></div>
     <small>${s.owned}/${s.cards} unique · ${s.copies}/${s.target} copies</small></div>`;
-  $("#setbars").innerHTML = bar("", "All sets", all) + sets.map(s => bar(s.set_id, `${s.label} (${s.set_id})`, s)).join("");
-  document.querySelectorAll(".setbar").forEach(el => el.onclick = () => { setId = el.dataset.id; loadSets(); loadCards(); });
+
+async function loadSets() {
+  sets = await RB.sets();
+  const all = sum(sets);
+  if (sets.length <= 8) {                      // few sets (Riftbound): one box per set
+    $("#setbars").innerHTML = bar("", "All sets", all) + sets.map(s => bar(s.set_id, `${s.label} (${s.set_id})`, s)).join("");
+    document.querySelectorAll(".setbar").forEach(el => el.onclick = () => { setId = el.dataset.id; loadSets(); loadCards(); });
+    return;
+  }
+  // many sets (One Piece): a grouped drop-down + one progress box for what is selected
+  const OP = window.RULES_OP, groups = {};
+  sets.forEach(s => (groups[OP.groupOf(s.set_id)] ||= []).push(s));
+  const sel = setId.startsWith("grp:") ? sum(groups[setId.slice(4)] || []) : setId ? sum(sets.filter(s => s.set_id === setId)) : all;
+  const title = !setId ? "All sets" : setId.startsWith("grp:") ? OP.GROUP_LABELS[setId.slice(4)] : (s => `${s.set_id} · ${nice(s)}`)(sets.find(s => s.set_id === setId) || { set_id: setId });
+  const opt = (v, t) => `<option value="${v}" ${v === setId ? "selected" : ""}>${t}</option>`;
+  $("#setbars").innerHTML = `<div class="setpick"><select id="setSel" title="Choose a set">${opt("", `All sets (${all.owned}/${all.cards})`)}
+    ${Object.keys(OP.GROUP_LABELS).filter(g => groups[g]).map(g => { const t = sum(groups[g]);
+      return `<optgroup label="${OP.GROUP_LABELS[g]}">${opt("grp:" + g, `All ${OP.GROUP_LABELS[g]} — ${t.owned}/${t.cards}`)}${groups[g].map(s => opt(s.set_id, `${s.set_id} · ${esc(nice(s))} — ${s.owned}/${s.cards}`)).join("")}</optgroup>`; }).join("")}</select>
+    <div class="setbar on" style="min-width:260px"><b>${esc(title)}</b><div class="bar"><i style="width:${sel.target ? 100 * sel.copies / sel.target : 0}%"></i></div>
+    <small>${sel.owned}/${sel.cards} unique · ${sel.copies}/${sel.target} copies</small></div></div>`;
+  $("#setSel").onchange = e => { setId = e.target.value; loadSets(); loadCards(); };
 }
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 let setsTimer; const loadSetsSoon = () => { clearTimeout(setsTimer); setsTimer = setTimeout(loadSets, 250); };   // progress bars: refresh once the clicking pauses
 
