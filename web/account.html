@@ -15,12 +15,6 @@
       <div class="controls"><input type="text" id="shareUrlOp" readonly style="flex:1"><button id="copyShareOp" class="primary">Copy</button></div>
       <div class="pbtns" style="margin-top:10px"><button id="newShare">Make new links (the old ones stop working)</button></div>
     </div></section>
-  <section><h3>Import from the old local version</h3>
-    <p class="hint" style="margin-top:0">Run <code>./run.sh export-old</code> in the scanner folder; it writes <code>old_collection.json</code>. Choose that file here. Counts of the cards in the file are <b>set</b> to the values in the file; your decks are added as new decks.</p>
-    <input type="file" id="oldFile" accept="application/json,.json"> <button id="importOld">Import</button>
-    <div id="importMsg" class="hint"></div></section>
-  <section><h3>Scanner</h3>
-    <p class="hint" style="margin-top:0">The webcam scanner runs on your own computer and saves straight into this account — see the README, step 5. Sign in there with the same email and password.</p></section>
 </div>
 <script src="js/vendor/supabase.js"></script>
 <script src="js/config.js"></script><script src="js/rules.js"></script><script src="js/api.js"></script><script src="js/boot.js"></script>
