@@ -14,7 +14,15 @@ from . import db, recognizer
 from .config import DB_PATH, ROOT
 
 STATIC = Path(__file__).parent / "static"
-WEB = Path(os.getenv("RIFT_WEB_DIR", ROOT.parent / "web"))   # the website folder: shared scripts, styles and config
+def _find_web():
+    """The website folder (shared scripts, styles, config.js). Normally it sits next to scanner/ in the repo."""
+    for p in (os.getenv("RIFT_WEB_DIR"), ROOT.parent / "web", ROOT / "web"):
+        if p and (Path(p) / "js" / "api.js").exists():
+            return Path(p)
+    return None
+
+
+WEB = _find_web()
 recog = recognizer.Recognizer()
 
 
@@ -56,7 +64,7 @@ def _allowed_ids(hint):
 
 @app.get("/api/status")
 def status():
-    return {"index": recog.load_if_needed(), "cards": len(recog.index["ids"]) if recog.index else 0, "web": WEB.exists()}
+    return {"index": recog.load_if_needed(), "cards": len(recog.index["ids"]) if recog.index else 0, "web": str(WEB) if WEB else None}
 
 
 @app.post("/api/scan")
@@ -105,6 +113,14 @@ async def no_cache(request: Request, call_next):
     return resp
 
 
-if WEB.exists():
+if WEB:
+    print(f"[scanner] using the website files in {WEB}")
     app.mount("/web", StaticFiles(directory=str(WEB)), name="web")
+else:
+    print("\n[scanner] !!! The 'web' folder was not found. The scanner page needs it for its styles and scripts.\n"
+          f"[scanner] !!! Put the repo's 'web' folder next to the scanner folder ({ROOT.parent / 'web'}) or inside it ({ROOT / 'web'}).\n")
+
+    @app.get("/web/{rest:path}", include_in_schema=False)
+    def no_web(rest: str):
+        raise HTTPException(404, "web folder not found next to scanner/")
 app.mount("/", StaticFiles(directory=str(STATIC), html=True), name="static")
