@@ -5,5 +5,5 @@ window.RB_CONFIG = {
 
   // Optional:
   SCANNER_URL: "http://127.0.0.1:8000",      // where the scanner runs on your computer
-  SITE_URL: "",                              // your Netlify address (e.g. https://my-cards.netlify.app) — used by the scanner's menu links
+  SITE_URL: "https://riftbound-hub.netlify.app/",                              // your Netlify address (e.g. https://my-cards.netlify.app) — used by the scanner's menu links
 };

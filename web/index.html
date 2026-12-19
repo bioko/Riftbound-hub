@@ -1,13 +1,39 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Card collection hub</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="style.css?v=6"><link rel="stylesheet" href="home.css?v=6"></head><body data-root="">
-<header><h1>Card collection hub</h1><nav></nav></header>
-<main class="home">
-  <h2>Choose your game</h2>
-  <p class="lead">Each game keeps its own collection and decks.</p>
-  <div id="games" class="picks"></div>
-  <footer>More games can be added later — they will show up here.</footer>
-</main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/config.js"></script><script src="js/rules.js"></script><script src="js/api.js"></script><script src="js/boot.js"></script>
-<script src="js/hub.js"></script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Riftbound scanner</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/web/style.css?v=7"></head><body>
+<script src="/web/js/vendor/supabase.js"></script>
+<script>window.RB_LOCAL = true;</script>
+<header><h1>Riftbound scanner</h1><nav><a data-site="index.html" href="#" title="All games">⌂ Games</a><a class="on" href="/">Scan</a><a data-site="riftbound/collection.html" href="#">Collection</a><a data-site="riftbound/decks.html" href="#">Decks</a></nav></header>
+<div class="scan-wrap">
+  <div>
+    <div class="video-box"><video id="video" autoplay playsinline muted></video></div>
+    <div class="controls">
+      <select id="camSel"></select>
+      <button id="startBtn" class="primary">Start camera</button>
+      <button id="stopBtn" disabled>Stop camera</button>
+      <button id="undoBtn">Undo last</button>
+      <label class="hint">Test with an image: <input type="file" id="testFile" accept="image/*"></label>
+    </div>
+    <div class="controls">
+      <label>Set filter: <input type="text" id="setHint" list="setList" size="26" placeholder="e.g. OGN, promo — empty = all sets"></label>
+      <button id="clearHint">All sets</button><datalist id="setList"></datalist>
+    </div>
+    <div id="setChips" class="controls"></div>
+    <div id="status">Camera off.</div>
+    <div class="hint">Hold the card flat on a dark surface, fully in view. Each scan auto-logs after a few seconds. In the pop-up: <b>F</b> tick foil · <b>Esc</b> cancel · <b>Enter</b> confirm now.</div>
+  </div>
+  <div class="side">
+    <h3>What the scanner sees</h3><img id="preview" alt="">
+    <h3>This session (<span id="count">0</span>)</h3><ul id="log"></ul>
+  </div>
+</div>
+<div id="popup" class="popup hidden"><div id="pcard" class="pcard">
+  <img id="pImg" alt="">
+  <div class="pbody">
+    <div id="pTitle"></div><div id="pSub"></div><div id="pMsg"></div>
+    <label class="foilbox"><input type="checkbox" id="pFoil"> Foil <small>(F)</small></label>
+    <div class="timer"><i id="pBar"></i></div><div id="pCount"></div>
+    <div class="pbtns"><button id="pOk" class="primary"></button><button id="pSkip">Cancel (Esc)</button></div>
+    <div id="pWarn" class="warn"></div><div id="pAlts"></div>
+  </div></div></div>
+<script src="/web/js/config.js"></script><script src="/web/js/rules.js"></script><script src="/web/js/api.js"></script><script src="/web/js/boot.js"></script>
+<script src="scanner.js"></script></body></html>

@@ -76,8 +76,9 @@
       banner(`⚠ Not configured yet: open <code>web/js/config.js</code> and paste your Supabase project URL and anon key (see the README, step 2).`, "");
       return;
     }
-    RB.connect();
     try {
+      if (!window.supabase && !CFG._client) throw new Error("the sign-in library (js/vendor/supabase.js) did not load");
+      RB.connect();
       if (shareTok && document.body.dataset.shareable !== undefined) {
         const d = await RB.loadShared(shareTok);
         if (!d) { banner("This share link is not valid, or the owner switched sharing off."); return; }
@@ -88,6 +89,6 @@
       const s = await RB.session();
       if (s) { userMenu(); return RB._ok(); }
       showLogin(() => { userMenu(); RB._ok(); });
-    } catch (e) { banner("Could not reach Supabase: " + esc(e.message)); }
+    } catch (e) { banner("⚠ Could not start: " + esc(e.message) + ". Press F12 → Console for details."); }
   })();
 })();
