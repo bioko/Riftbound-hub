@@ -171,3 +171,10 @@ header nav a#signOut{opacity:.7}
 .zoombtn{position:absolute;left:4px;bottom:4px;z-index:3;background:#0009;border:1px solid #445;border-radius:6px;color:#fff;cursor:pointer;font-size:12px;padding:1px 5px;opacity:0;transition:.15s}
 .tile:hover .zoombtn{opacity:1}
 @media(max-width:700px){.zoombox{flex-direction:column;align-items:center}.zimg img{max-width:80vw;max-height:48vh}}
+
+.dvov{z-index:90}.dvbox{flex-direction:column;gap:6px;max-width:1000px}
+.dvh{margin:16px 0 6px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}.dvh span{color:var(--txt)}
+.dvgrid{display:flex;flex-wrap:wrap;gap:10px}.dvtile{width:112px;cursor:zoom-in}.dvtile .imgwrap{position:relative}
+.dvtile img{width:100%;display:block;border-radius:6px;aspect-ratio:5/7;object-fit:cover;background:#000}
+.dvtile .qty{position:absolute;right:4px;bottom:4px;background:#000c;border:1px solid #fff5;border-radius:999px;min-width:24px;text-align:center;padding:1px 6px;font-weight:700}
+.dvtile .tname{font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dvbtns{margin:6px 0}
