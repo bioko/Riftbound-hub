@@ -11,6 +11,8 @@ async function loadSets() {
   document.querySelectorAll(".setbar").forEach(el => el.onclick = () => { setId = el.dataset.id; loadSets(); loadCards(); });
 }
 
+let setsTimer; const loadSetsSoon = () => { clearTimeout(setsTimer); setsTimer = setTimeout(loadSets, 250); };   // progress bars: refresh once the clicking pauses
+
 function usedBadge(c) {
   if (!c.used) return "";
   const short = c.used > c.total, tip = (c.used_in || []).map(d => `${d.name} ×${d.qty}`).join("\n");
@@ -39,15 +41,23 @@ $("#grid").addEventListener("click", async e => {
   const id = el.dataset.id, d = e.target.dataset.d;
   let c;
   try {
-    if (d) c = await RB.adjust(id, d === "n+" ? 1 : d === "n-" ? -1 : 0, d === "f+" ? 1 : d === "f-" ? -1 : 0);
-    else if (e.target.classList.contains("maxbtn")) {
+    if (d) {
+      const dn = d === "n+" ? 1 : d === "n-" ? -1 : 0, df = d === "f+" ? 1 : d === "f-" ? -1 : 0;
+      c = RB.adjustFast(id, dn, df) || await RB.adjust(id, dn, df);       // instant; saved online a few seconds after you stop clicking
+    } else if (e.target.classList.contains("maxbtn")) {
       const v = prompt("Max copies to keep for this card (empty = default):"); if (v === null) return;
       c = await RB.setMax(id, v);
     } else return;
   } catch (err) { alert("Could not save: " + err.message); return; }
   el.outerHTML = cardHtml(c);
-  loadSets();
+  loadSetsSoon();
 });
 $("#status").onchange = loadCards;
 let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(loadCards, 200); };
+RB.onSync = (st, n, err) => {
+  let b = $("#syncState");
+  if (!b) { b = document.createElement("span"); b.id = "syncState"; b.className = "hint"; b.style.alignSelf = "center"; $("#summary").after(b); }
+  b.textContent = st === "pending" ? `● ${n} card${n > 1 ? "s" : ""} to save…` : st === "saving" ? "Saving…" : st === "error" ? "⚠ Not saved (" + err + ") — retrying" : "✓ Saved";
+  b.style.color = st === "error" ? "#e5533d" : "";
+};
 RB.ready.then(() => loadSets().then(loadCards)).catch(e => { $("#summary").textContent = "Error: " + e.message; });

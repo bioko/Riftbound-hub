@@ -118,7 +118,9 @@
     });
     const byId = {}, owned = {};
     cards.forEach(c => { byId[c.id] = c; const k = g.key(c); owned[k] = (owned[k] || 0) + c.total; });
-    return { cards, byId, owned };
+    const ctx = { cards, byId, owned };
+    mem.lastCtx = mem.lastCtx || {}; mem.lastCtx[game] = ctx;
+    return ctx;
   }
   RB.allCards = async () => (await context()).cards;
 
@@ -180,6 +182,56 @@
     await own(); setOwn(id, { normal: r.normal, foil: r.foil });
     return withUsage(id);
   };
+
+  // ---------- instant +/- : change the screen now, send to Supabase later ----------
+  // adjustFast() updates the local copy immediately (no waiting). The net change per card is sent in ONE request
+  // once you stop clicking for RB.SYNC_DELAY ms, when you leave the tab/page, or when you click a link.
+  RB.SYNC_DELAY = 5000;
+  const pend = new Map();                      // card id -> { n, f }  (changes not yet saved online)
+  let syncTimer = null, flushing = null, syncState = "saved", syncErr = "";
+  const emit = st => { syncState = st; try { RB.onSync && RB.onSync(st, pend.size, syncErr); } catch (e) {} };
+  RB.pendingCount = () => pend.size;
+  RB.adjustFast = function (id, dn, df) {
+    if (RB.readOnly) return null;
+    const ctx = mem.lastCtx && mem.lastCtx[RB.game], c = ctx && ctx.byId[id];
+    if (!c || !mem.own) return null;           // data not loaded yet: caller falls back to RB.adjust
+    const n = Math.max(0, c.normal + dn), f = Math.max(0, c.foil + df), an = n - c.normal, af = f - c.foil;
+    if (!an && !af) return c;
+    c.normal = n; c.foil = f; c.total = n + f; c.state = c.total >= c.max ? "full" : "need";
+    setOwn(id, { normal: n, foil: f });
+    const p = pend.get(id) || { n: 0, f: 0 }; p.n += an; p.f += af;
+    if (!p.n && !p.f) pend.delete(id); else pend.set(id, p);
+    clearTimeout(syncTimer); syncTimer = pend.size ? setTimeout(RB.flush, RB.SYNC_DELAY) : null;
+    emit(pend.size ? "pending" : "saved");
+    return c;
+  };
+  RB.flush = function () {
+    clearTimeout(syncTimer); syncTimer = null;
+    if (flushing) return flushing.then(() => pend.size ? RB.flush() : null);
+    if (!pend.size) return Promise.resolve();
+    const batch = [...pend]; batch.forEach(([id]) => pend.delete(id)); emit("saving");
+    flushing = (async () => {
+      let failed = 0;
+      for (const [id, p] of batch) {
+        try { must(await RB.connect().rpc("adjust_card", { p_card: id, p_normal: p.n, p_foil: p.f, p_note: "manual" })); }
+        catch (e) { failed++; syncErr = e.message; const q = pend.get(id) || { n: 0, f: 0 }; q.n += p.n; q.f += p.f; pend.set(id, q); }
+      }
+      flushing = null;
+      if (failed) { emit("error"); syncTimer = setTimeout(RB.flush, 8000); } else { syncErr = ""; emit(pend.size ? "pending" : "saved"); if (pend.size) syncTimer = setTimeout(RB.flush, RB.SYNC_DELAY); }
+    })();
+    return flushing;
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && pend.size) RB.flush(); });
+    window.addEventListener("pagehide", () => { if (pend.size) RB.flush(); });
+    window.addEventListener("beforeunload", e => { if (pend.size || flushing) { RB.flush(); e.preventDefault(); e.returnValue = ""; } });
+    document.addEventListener("click", e => {          // leaving through a link: save first, then go
+      const a = e.target.closest && e.target.closest("a[href]");
+      if (!a || !(pend.size || flushing) || a.target === "_blank" || /^#|^javascript:/.test(a.getAttribute("href") || "")) return;
+      e.preventDefault(); const href = a.href;
+      RB.flush().then(() => { if (pend.size && !confirm("Your last changes could not be saved yet. Leave anyway?")) return; pend.clear(); location.href = href; });
+    }, true);
+  }
   RB.setMax = async function (id, v) {
     const n = parseInt(v, 10) || null;
     must(await RB.connect().rpc("set_max", { p_card: id, p_max: n }));

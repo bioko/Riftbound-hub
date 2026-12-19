@@ -31,7 +31,7 @@
     try { const p = await RB.profile(); if (p && p.username) name = p.username; } catch (e) {}
     const acct = LOCAL && !CFG.SITE_URL ? `<a href="#" style="pointer-events:none">👤 ${esc(name)}</a>` : `<a href="${site("account.html")}" title="Account and sharing">👤 ${esc(name)}</a>`;
     nav.insertAdjacentHTML("beforeend", acct + `<a href="#" id="signOut">Sign out</a>`);
-    $("#signOut").onclick = async e => { e.preventDefault(); await RB.signOut(); location.reload(); };
+    $("#signOut").onclick = async e => { e.preventDefault(); try { await RB.flush(); } catch (x) {} await RB.signOut(); location.reload(); };
   }
 
   function showLogin(done) {
