@@ -106,12 +106,18 @@
     return use;
   }
 
+  // tokens are not collectable cards: dropped everywhere (collection numbers like t01, t01b)
+  const isToken = r => /token/i.test(r.supertype || "") || /token/i.test(r.type || "") || /^t\d+[a-z]*$/i.test(r.number_text || "");
+  // order inside a set (Riftbound): numbered cards first, then special prints (sp1, sp2...), then runes
+  const slot = c => /rune/i.test(c.type || "") ? 2 : /^\d/.test(c.number_text || "") ? 0 : 1;
+  const numIn = c => { const m = String(c.number_text || "").match(/\d+/); return m ? parseInt(m[0], 10) : (c.number || 0); };
+
   async function context(game) {
     game = game || RB.game;
     const g = G(game);
     const [cat, o, drows] = await Promise.all([RB.catalog(false, game), own(), deckRows(game)]);
     const base = imageBase(), usage = usageOf(drows, game);
-    const cards = cat.map(r => {
+    const cards = cat.filter(r => !isToken(r)).map(r => {
       const c = g.cardFrom(r, o.get(r.id), base), u = usage[r.id];
       c.extra = r.extra || {};
       c.ignored = !!(o.get(r.id) || {}).ignored;
@@ -144,7 +150,7 @@
         default: return true;
       }
     });
-    const g = G(), cmp = (a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)) || (a.number || 0) - (b.number || 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    const g = G(), cmp = (a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)) || (RB.game === "riftbound" ? slot(a) - slot(b) || numIn(a) - numIn(b) || String(a.number_text).localeCompare(String(b.number_text)) : 0) || (a.number || 0) - (b.number || 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     return out.sort(cmp);
   };
   RB.cards = async opts => RB.filterCards((await context()).cards, opts);

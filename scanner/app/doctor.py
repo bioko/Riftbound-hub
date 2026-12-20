@@ -11,7 +11,38 @@ from . import db
 from .config import DB_PATH
 
 
+def api_sets():
+    """./run.sh doctor sets  -> which sets the Riftcodex API lists, and how many cards of each you have locally."""
+    import requests
+    from .sync import API, HEADERS
+    local = collections.Counter()
+    if DB_PATH.exists():
+        db.init()
+        with db.connect() as conn:
+            local = collections.Counter(c["set_id"] for c in db.catalog(conn))
+    page, seen = 1, []
+    while True:
+        r = requests.get(f"{API}/sets", params={"page": page, "size": 100}, headers=HEADERS, timeout=60)
+        r.raise_for_status()
+        d = r.json()
+        seen += d.get("items", [])
+        if page >= (d.get("pages") or 1) or not d.get("items"):
+            break
+        page += 1
+    print(f"{len(seen)} sets listed by the API:")
+    for st in seen:
+        sid = str(st.get("set_id") or st.get("id") or "?").upper()
+        extra = {k: v for k, v in st.items() if k not in ("set_id", "id", "label", "name") and not isinstance(v, (dict, list))}
+        print(f"  {sid:<6} {str(st.get('label') or st.get('name')):<28} local cards: {local.get(sid, 0):<4} {extra}")
+    ids = {str(st.get("set_id") or st.get("id")).upper() for st in seen}
+    for sid, n in local.items():
+        if sid not in ids:
+            print(f"  {sid:<6} (not listed by the API) local cards: {n}")
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "sets":
+        return api_sets()
     needle = (sys.argv[1] if len(sys.argv) > 1 else "kennen").lower()
     if not DB_PATH.exists():
         print(f"No database at {DB_PATH}. Run ./run.sh sync first.")
