@@ -80,16 +80,20 @@
   }
   const setOwn = (id, patch) => { const o = mem.own; if (o) o.set(id, { card_id: id, normal: 0, foil: 0, max_override: null, ignored: false, ...(o.get(id) || {}), ...patch }); };
 
-  // ---------- trading list (a Set of card ids) ----------
-  const noTrading = e => /could not find the (table|function)|does not exist/i.test(e.message);   // supabase/trading.sql not run yet
+  // ---------- trading list (a Map: card id -> copies to trade) ----------
+  const noTrading = e => /could not find the (table|function)|does not exist/i.test(e.message);   // supabase/trading.sql not run, or an older version of it
   async function trade() {
     if (mem.trade) return mem.trade;
-    let ids = [];
-    try {
-      if (RB.shared) ids = must(await RB.connect().rpc("shared_trading", { p_token: RB.shareToken })) || [];
-      else ids = (await fetchAll(() => RB.connect().from("trading").select("card_id").order("card_id"))).map(r => r.card_id);
-    } catch (e) { if (!noTrading(e)) throw e; }       // the rest of the collection still works without it
-    return (mem.trade = new Set(ids));
+    const list = cols => fetchAll(() => RB.connect().from("trading").select(cols).order("card_id"));
+    const shared = async fn => must(await RB.connect().rpc(fn, { p_token: RB.shareToken }));
+    const tries = RB.shared
+      ? [async () => Object.entries(await shared("shared_trading_qty") || {}), async () => (await shared("shared_trading") || []).map(id => [id, 1])]
+      : [async () => (await list("card_id,qty")).map(r => [r.card_id, r.qty]), async () => (await list("card_id")).map(r => [r.card_id, 1])];
+    let rows = [];
+    for (const get of tries) {
+      try { rows = await get(); break; } catch (e) { if (!noTrading(e)) throw e; }   // the rest of the collection still works without it
+    }
+    return (mem.trade = new Map(rows));
   }
 
   // ---------- decks ----------
@@ -133,7 +137,7 @@
       const c = g.cardFrom(r, o.get(r.id), base), u = usage[r.id];
       c.extra = r.extra || {};
       c.ignored = !!(o.get(r.id) || {}).ignored;
-      c.trading = tr.has(r.id);
+      c.trading = tr.get(r.id) || 0;                 // copies to trade
       c.used = u ? u.qty : 0; c.used_in = u ? u.decks : [];
       return c;
     });
@@ -171,15 +175,15 @@
 
   RB.sets = async function () {
     const agg = {};
-    let ign = 0, trading = 0;
+    let ign = 0, trading = 0, tradingCopies = 0;
     for (const c of (await context()).cards) {
-      if (c.trading) trading++;
+      if (c.trading) { trading++; tradingCopies += c.trading; }
       if (c.ignored) { ign++; continue; }
       const s = (agg[c.set_id] ||= { set_id: c.set_id, label: c.set_label, cards: 0, owned: 0, copies: 0, target: 0, foils: 0 });
       s.cards++; if (c.total > 0) s.owned++; s.copies += Math.min(c.total, c.max); s.target += c.max; s.foils += c.foil;
     }
     const g = G(), out = Object.values(agg).sort((a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)));
-    out.ignored = ign; out.trading = trading; return out;
+    out.ignored = ign; out.trading = trading; out.tradingCopies = tradingCopies; return out;
   };
   RB.stats = async function (game) {
     const { cards } = await context(game), rows = await deckRows(game);
@@ -215,7 +219,7 @@
   // adjustFast() updates the local copy immediately (no waiting). The net change per card is sent in ONE request
   // once you stop clicking for RB.SYNC_DELAY ms, when you leave the tab/page, or when you click a link.
   RB.SYNC_DELAY = 5000;
-  const pend = new Map();                      // card id -> { n, f }  (changes not yet saved online)
+  const pend = new Map();                      // card id -> { n, f }, "t:" + card id -> copies to trade  (changes not yet saved online)
   let syncTimer = null, flushing = null, syncState = "saved", syncErr = "";
   const emit = st => { syncState = st; try { RB.onSync && RB.onSync(st, pend.size, syncErr); } catch (e) {} };
   RB.pendingCount = () => pend.size;
@@ -233,6 +237,24 @@
     emit(pend.size ? "pending" : "saved");
     return c;
   };
+  RB.setTradingFast = function (id, qty) {
+    const ctx = mem.lastCtx && mem.lastCtx[RB.game], c = ctx && ctx.byId[id];
+    if (RB.readOnly || !c || !mem.trade) return null;
+    qty = Math.min(999, Math.max(0, qty)); if (qty === c.trading) return c;
+    c.trading = qty; if (qty) mem.trade.set(id, qty); else mem.trade.delete(id);
+    pend.set("t:" + id, qty);
+    clearTimeout(syncTimer); syncTimer = setTimeout(RB.flush, RB.SYNC_DELAY);
+    emit("pending");
+    return c;
+  };
+  async function saveTrading(key, qty) {
+    try { must(await RB.connect().rpc("set_trading_qty", { p_card: key.slice(2), p_qty: qty })); return true; }
+    catch (e) {
+      syncErr = noTrading(e) ? "run supabase/trading.sql in the Supabase SQL Editor" : e.message;
+      if (!pend.has(key)) pend.set(key, qty);        // try again, unless it was changed meanwhile
+      return false;
+    }
+  }
   RB.flush = function () {
     clearTimeout(syncTimer); syncTimer = null;
     if (flushing) return flushing.then(() => pend.size ? RB.flush() : null);
@@ -241,6 +263,7 @@
     flushing = (async () => {
       let failed = 0;
       for (const [id, p] of batch) {
+        if (id.startsWith("t:")) { if (!await saveTrading(id, p)) failed++; continue; }
         try { must(await RB.connect().rpc("adjust_card", { p_card: id, p_normal: p.n, p_foil: p.f, p_note: "manual" })); }
         catch (e) { failed++; syncErr = e.message; const q = pend.get(id) || { n: 0, f: 0 }; q.n += p.n; q.f += p.f; pend.set(id, q); }
       }
@@ -266,14 +289,6 @@
     try { must(await RB.connect().rpc("set_ignored", { p_card: id, p_ignored: !!v })); }
     catch (e) { setOwn(id, { ignored: !v }); if (c) c.ignored = !v; throw e; }
     return c;
-  };
-  RB.setTrading = async function (id, v) {
-    try { must(await RB.connect().rpc("set_trading", { p_card: id, p_trading: !!v })); }
-    catch (e) { throw noTrading(e) ? new Error("the Trading list is not installed yet: run supabase/trading.sql in the Supabase SQL Editor") : e; }
-    const t = await trade(); if (v) t.add(id); else t.delete(id);
-    const ctx = mem.lastCtx && mem.lastCtx[RB.game], c = ctx && ctx.byId[id];
-    if (c) c.trading = !!v;
-    return c || withUsage(id);
   };
   RB.setMax = async function (id, v) {
     const n = parseInt(v, 10) || null;

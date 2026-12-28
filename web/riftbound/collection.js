@@ -4,7 +4,8 @@ let setId = "", sets = [], shownById = {};
 const sum = list => list.reduce((a, s) => ({ cards: a.cards + s.cards, owned: a.owned + s.owned, copies: a.copies + s.copies, target: a.target + s.target }), { cards: 0, owned: 0, copies: 0, target: 0 });
 const nice = s => String(s.label || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/^(BOOSTER PACK|EXTRA BOOSTER|PREMIUM BOOSTER|STARTER DECK EX|STARTER DECK|ULTRA DECK)\s*/i, "").replace(/\s*[\(\[][^)\]]*[\)\]]\s*$/, "").replace(/^-+|-+$/g, "").trim();
 const ignBar = () => (sets.ignored || setId === "ignored") ? `<div class="setbar ${setId === "ignored" ? "on" : ""}" data-id="ignored"><b>🚫 Ignored</b><small>${sets.ignored} card${sets.ignored === 1 ? "" : "s"} · not counted above</small></div>` : "";
-const tradeBar = () => `<div class="setbar ${setId === "trading" ? "on" : ""}" data-id="trading"><b>⇄ Trading</b><small>${sets.trading} card${sets.trading === 1 ? "" : "s"} to trade</small></div>`;
+const tradeText = () => `${sets.trading} card${sets.trading === 1 ? "" : "s"} · ${sets.tradingCopies} cop${sets.tradingCopies === 1 ? "y" : "ies"} to trade`;
+const tradeBar = () => `<div class="setbar ${setId === "trading" ? "on" : ""}" data-id="trading"><b>⇄ Trading</b><small>${tradeText()}</small></div>`;
 const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" data-id="${id}"><b>${label}</b>
     <div class="bar"><i style="width:${s.target ? (100 * s.copies / s.target) : 0}%"></i></div>
     <small>${s.owned}/${s.cards} unique · ${s.copies}/${s.target} copies</small></div>`;
@@ -27,7 +28,7 @@ async function loadSets() {
     ${Object.keys(OP.GROUP_LABELS).filter(g => groups[g]).map(g => { const t = sum(groups[g]);
       return `<optgroup label="${OP.GROUP_LABELS[g]}">${opt("grp:" + g, `All ${OP.GROUP_LABELS[g]} — ${t.owned}/${t.cards}`)}${groups[g].map(s => opt(s.set_id, `${s.set_id} · ${esc(nice(s))} — ${s.owned}/${s.cards}`)).join("")}</optgroup>`; }).join("")}</select>
     <div class="setbar on" style="min-width:260px"><b>${esc(title)}</b><div class="bar"><i style="width:${sel.target ? 100 * sel.copies / sel.target : 0}%"></i></div>
-    <small>${setId === "trading" ? `${sel.cards} card${sel.cards === 1 ? "" : "s"} to trade` : setId === "ignored" ? `${sel.cards} ignored card${sel.cards === 1 ? "" : "s"} · not counted in the completion %` : `${sel.owned}/${sel.cards} unique · ${sel.copies}/${sel.target} copies`}</small></div></div>`;
+    <small>${setId === "trading" ? tradeText() : setId === "ignored" ? `${sel.cards} ignored card${sel.cards === 1 ? "" : "s"} · not counted in the completion %` : `${sel.owned}/${sel.cards} unique · ${sel.copies}/${sel.target} copies`}</small></div></div>`;
   $("#setSel").onchange = e => { setId = e.target.value; loadSets(); loadCards(); };
 }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -40,9 +41,10 @@ function usedBadge(c) {
   return `<span class="usedbadge${short ? " short" : ""}" title="${tip.replace(/"/g, "&quot;")}${short ? `\nYou own ${c.total} but decks need ${c.used}` : ""}">▤ ${c.used} in ${c.used_in.length} deck${c.used_in.length > 1 ? "s" : ""}${short ? " ⚠" : ""}</span>`;
 }
 
-function tradeBtn(c) {
-  if (RB.readOnly) return c.trading ? `<div class="tradebtn on">⇄ Trading</div>` : "";
-  return `<button class="tradebtn${c.trading ? " on" : ""}" data-trade="${c.trading ? 0 : 1}" aria-pressed="${!!c.trading}" title="${c.trading ? "Remove from" : "Add to"} the Trading set">⇄ Trading${c.trading ? " ✓" : ""}</button>`;
+function tradeRow(c) {                                // copies to trade: never more than you own
+  if (RB.readOnly && !c.trading) return "";
+  const over = c.trading > c.total;
+  return `<div class="counter traderow${c.trading ? " on" : ""}"><button data-t="-1" ${c.trading ? "" : "disabled"} title="Trade one less">−</button><span${over ? ` title="You only own ${c.total}"` : ""}>${c.trading}${over ? " ⚠" : ""}</span><button data-t="1" ${c.trading < c.total ? "" : "disabled"} title="${c.trading < c.total ? "Trade one more" : `You own ${c.total}`}">+</button><small>trade</small></div>`;
 }
 
 function cardHtml(c) {
@@ -57,7 +59,7 @@ function cardHtml(c) {
     ${op ? `<div class="counter"><button data-d="n-">−</button><span>${c.total}</span><button data-d="n+">+</button><small>owned</small></div>`
       : `<div class="counter"><button data-d="n-">−</button><span>${c.normal}</span><button data-d="n+">+</button><small>normal</small></div>
     <div class="counter foilrow"><button data-d="f-">−</button><span>${c.foil}</span><button data-d="f+">+</button><small>foil</small></div>`}
-    ${tradeBtn(c)}</div>`;
+    ${tradeRow(c)}</div>`;
 }
 
 async function loadCards() {
@@ -77,12 +79,11 @@ $("#grid").addEventListener("click", async e => {
     const n = document.querySelectorAll("#grid .ccard").length; $("#summary").textContent = `${n} cards shown`;
     return;
   }
-  if (e.target.dataset.trade !== undefined) {        // add to / remove from the Trading set
-    const btn = e.target; btn.disabled = true;
-    try { c = await RB.setTrading(id, btn.dataset.trade === "1"); } catch (err) { btn.disabled = false; alert("Could not save: " + err.message); return; }
-    const now = [...document.querySelectorAll("#grid .ccard")].find(n => n.dataset.id === id);   // the grid may have changed while saving
-    if (now && setId === "trading" && !c.trading) { now.remove(); $("#summary").textContent = `${document.querySelectorAll("#grid .ccard").length} cards shown`; }
-    else if (now) now.outerHTML = cardHtml(c);
+  if (e.target.dataset.t !== undefined) {            // copies to trade
+    c = RB.setTradingFast(id, shownById[id].trading + +e.target.dataset.t); if (!c) return;
+    shownById[id] = c;
+    if (setId === "trading" && !c.trading) { el.remove(); $("#summary").textContent = `${document.querySelectorAll("#grid .ccard").length} cards shown`; }
+    else el.outerHTML = cardHtml(c);
     loadSetsSoon();
     return;
   }

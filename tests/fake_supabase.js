@@ -23,8 +23,11 @@ module.exports = function makeFake(catalogRows) {
       r.normal = Math.max(0, r.normal - h.d_normal); r.foil = Math.max(0, r.foil - h.d_foil); db.history.splice(db.history.indexOf(h), 1);
       return { card_id: h.card_id, normal: r.normal, foil: r.foil }; },
     set_max: a => { need(); row(a.p_card).max_override = a.p_max || null; return null; },
+    set_trading_qty: a => { need(); const r = db.trading.find(x => x.user_id === uid() && x.card_id === a.p_card);
+      if (!a.p_qty) { if (r) db.trading.splice(db.trading.indexOf(r), 1); } else if (r) r.qty = a.p_qty; else db.trading.push({ user_id: uid(), card_id: a.p_card, qty: a.p_qty }); return null; },
+    shared_trading_qty: a => { const p = db.profiles.find(x => x.share_token && x.share_token === a.p_token); return p ? Object.fromEntries(db.trading.filter(x => x.user_id === p.id).map(x => [x.card_id, x.qty])) : {}; },
     set_trading: a => { need(); const i = db.trading.findIndex(x => x.user_id === uid() && x.card_id === a.p_card);
-      if (a.p_trading && i < 0) db.trading.push({ user_id: uid(), card_id: a.p_card }); else if (!a.p_trading && i >= 0) db.trading.splice(i, 1); return null; },
+      if (a.p_trading && i < 0) db.trading.push({ user_id: uid(), card_id: a.p_card, qty: 1 }); else if (!a.p_trading && i >= 0) db.trading.splice(i, 1); return null; },
     shared_trading: a => { const p = db.profiles.find(x => x.share_token && x.share_token === a.p_token); return p ? db.trading.filter(x => x.user_id === p.id).map(x => x.card_id) : []; },
     import_collection: a => { need(); let ok = 0; const skipped = []; for (const [k, v] of Object.entries(a.p_items)) { if (db.cards.find(c => c.id === k)) { const r = row(k); r.normal = v[0]; r.foil = v[1]; ok++; } else skipped.push(k); } return { imported: ok, skipped }; },
     set_sharing: a => { need(); const p = db.profiles.find(x => x.id === uid()); p.share_token = !a.p_enabled ? null : (p.share_token && !a.p_regenerate ? p.share_token : "tok-" + db.seq++); return p.share_token; },
