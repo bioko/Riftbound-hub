@@ -23,9 +23,9 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.re
 function changed() { render(); renderPool(); scheduleSave(); }
 function addCard(c) {
   if (isLeader(c)) { deck.leader = c.id; return changed(); }
-  if (!deck.leader) return toast("Pick a Leader first");
-  if (copiesOf(key(c)) >= 4) return toast("4 copies max per card number");
-  if (total() >= 50) return toast("The main deck already has 50 cards");
+  if (!deck.leader) return toast("Choisis d'abord un Leader");
+  if (copiesOf(key(c)) >= 4) return toast("4 exemplaires maximum par numéro de carte");
+  if (total() >= 50) return toast("Le main deck a déjà 50 cartes");
   deck.main[c.id] = (deck.main[c.id] || 0) + 1; changed();
 }
 function removeOne(zone, id) {
@@ -44,23 +44,23 @@ function cycleVersion(zone, id) {
 function tile(c, { qty = 0, zone } = {}) {
   const bad = qty && zone === "main" && (owned[key(c)] || 0) < copiesOf(key(c)) ? " bad" : "";
   const side = [];
-  if (zone === "main") side.push(`<button data-act="add" title="Add one">+</button>`);
-  if (printings(c).length > 1) side.push(`<button data-act="ver" title="Switch art / version">⟳</button>`);
+  if (zone === "main") side.push(`<button data-act="add" title="En ajouter un">+</button>`);
+  if (printings(c).length > 1) side.push(`<button data-act="ver" title="Changer d'art / de version">⟳</button>`);
   return `<div class="tile" data-id="${esc(c.id)}" data-zone="${zone}">
-    <div class="imgwrap"><button class="zoombtn" data-zoom title="Zoom">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
-      ${c.energy != null && !isLeader(c) ? `<span class="cost">${c.energy}</span>` : ""}${qty ? `<span class="qty${bad}" title="${bad ? "You own " + (owned[key(c)] || 0) : ""}">${qty}</span>` : ""}
-      <div class="tbtns"><button data-act="rm" title="Remove one">×</button></div><div class="abtns">${side.join("")}</div></div>
+    <div class="imgwrap"><button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+      ${c.energy != null && !isLeader(c) ? `<span class="cost">${c.energy}</span>` : ""}${qty ? `<span class="qty${bad}" title="${bad ? "Tu en as " + (owned[key(c)] || 0) : ""}">${qty}</span>` : ""}
+      <div class="tbtns"><button data-act="rm" title="En retirer un">×</button></div><div class="abtns">${side.join("")}</div></div>
     <div class="tname" title="${esc(c.name)}">${esc(c.name)}</div><div class="tcode">${esc(c.id)}</div></div>`;
 }
 
 function render() {
   const l = byId[deck.leader];
-  $("#top").innerHTML = `<div class="zone"><div class="zlabel">LEADER</div>${l ? tile(l, { qty: 1, zone: "leader" }) : `<div class="tile empty" data-act="pick-leader"><div class="imgwrap"><div class="noimg">+ Pick a Leader</div></div></div>`}</div>
-    <div class="zone"><div class="zlabel">DECK <span>${total()}/50</span></div><div class="hint" style="max-width:260px">${l ? `${esc(l.name)} · ${esc(l.domains.join(" / "))}${l.life != null ? ` · Life ${esc(l.life)}` : ""}` : "Choose a Leader, then add 50 cards."}</div></div>`;
+  $("#top").innerHTML = `<div class="zone"><div class="zlabel">LEADER</div>${l ? tile(l, { qty: 1, zone: "leader" }) : `<div class="tile empty" data-act="pick-leader"><div class="imgwrap"><div class="noimg">+ Choisir un Leader</div></div></div>`}</div>
+    <div class="zone"><div class="zlabel">DECK <span>${total()}/50</span></div><div class="hint" style="max-width:260px">${l ? `${esc(l.name)} · ${esc(l.domains.join(" / "))}${l.life != null ? ` · Life ${esc(l.life)}` : ""}` : "Choisis un Leader, puis ajoute 50 cartes."}</div></div>`;
   const secs = { character: [], event: [], stage: [], other: [] };
   Object.entries(deck.main).forEach(([id, q]) => { const c = byId[id]; if (c) secs[secs[c.kind] ? c.kind : "other"].push([c, q]); });
   const sortE = (a, b) => ((a[0].energy ?? 99) - (b[0].energy ?? 99)) || a[0].name.localeCompare(b[0].name);
-  $("#sections").innerHTML = [["character", "CHARACTERS"], ["event", "EVENTS"], ["stage", "STAGES"], ["other", "OTHER"]].map(([k, label]) => {
+  $("#sections").innerHTML = [["character", "CHARACTERS"], ["event", "EVENTS"], ["stage", "STAGES"], ["other", "AUTRES"]].map(([k, label]) => {
     const list = secs[k].sort(sortE), n = list.reduce((a, [, q]) => a + q, 0); if (!n) return "";
     return `<details class="sec" open><summary>${label} <b>${n}</b></summary><div class="row wrap">${list.map(([c, q]) => tile(c, { qty: q, zone: "main" })).join("")}</div></details>`;
   }).join("");
@@ -73,11 +73,11 @@ function renderValidation() {
   const curve = Array(11).fill(0);
   Object.entries(deck.main).forEach(([id, q]) => { const c = byId[id]; if (c && c.energy != null) curve[Math.min(10, c.energy)] += q; });
   const mx = Math.max(1, ...curve);
-  $("#validation").innerHTML = `<div class="vhead ${report.legal ? "ok" : "bad"}">${report.legal ? "✓ Legal deck" : `✕ ${bad} issue${bad > 1 ? "s" : ""} to fix`}<span class="hint"> Main ${report.counts.main}/50</span></div>
+  $("#validation").innerHTML = `<div class="vhead ${report.legal ? "ok" : "bad"}">${report.legal ? "✓ Deck légal" : `✕ ${bad} problème${bad > 1 ? "s" : ""} à corriger`}<span class="hint"> Main ${report.counts.main}/50</span></div>
     <div class="vwrap"><ul class="vlist">${report.checks.map(c => `<li class="${c.ok ? "ok" : c.level === "warn" ? "warn" : "bad"}">${c.ok ? "✓" : c.level === "warn" ? "⚠" : "✕"} ${esc(c.text)}</li>`).join("")}</ul>
-    <div class="curve" title="Cost curve of the main deck">${curve.map((n, i) => `<div class="cbar"><i style="height:${70 * n / mx}px"></i><b>${n || ""}</b><span>${i === 10 ? "10" : i}</span></div>`).join("")}</div></div>
-    ${report.missing.length ? `<details class="missing"><summary>Missing from your collection (${report.missing.reduce((a, m) => a + m.need - m.have, 0)} cards)</summary>
-      ${report.missing.map(m => `<div>${m.need - m.have}× ${esc(m.name)} <span class="hint">(have ${m.have}, need ${m.need})</span></div>`).join("")}</details>` : ""}`;
+    <div class="curve" title="Courbe de coût du main deck">${curve.map((n, i) => `<div class="cbar"><i style="height:${70 * n / mx}px"></i><b>${n || ""}</b><span>${i === 10 ? "10" : i}</span></div>`).join("")}</div></div>
+    ${report.missing.length ? `<details class="missing"><summary>Manquantes dans ta collection (${report.missing.reduce((a, m) => a + m.need - m.have, 0)})</summary>
+      ${report.missing.map(m => `<div>${m.need - m.have}× ${esc(m.name)} <span class="hint">(tu en as ${m.have} sur ${m.need})</span></div>`).join("")}</details>` : ""}`;
 }
 
 function renderPool() {
@@ -96,10 +96,10 @@ function renderPool() {
   $("#pool").innerHTML = list.slice(0, poolLimit).map(c => {
     const inDeck = isLeader(c) ? (deck.leader && key(byId[deck.leader]) === key(c) ? 1 : 0) : copiesOf(key(c)), own = owned[key(c)] || 0;
     return `<div class="tile ${inDeck >= 4 ? "maxed" : ""}" data-id="${esc(c.id)}" data-zone="pool" title="${esc(c.name)}">
-      <div class="imgwrap"><button class="zoombtn" data-zoom title="Zoom">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
-      ${c.energy != null && !isLeader(c) ? `<span class="cost">${c.energy}</span>` : ""}${inDeck ? `<span class="qty">${inDeck}</span>` : ""}<span class="own${own ? "" : " none"}">own ${own}</span></div>
+      <div class="imgwrap"><button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+      ${c.energy != null && !isLeader(c) ? `<span class="cost">${c.energy}</span>` : ""}${inDeck ? `<span class="qty">${inDeck}</span>` : ""}<span class="own${own ? "" : " none"}">j'ai ${own}</span></div>
       <div class="tname">${esc(c.name)}</div><div class="tcode">${esc(key(c))}</div></div>`;
-  }).join("") || `<div class="hint" style="padding:12px"><b>No card matches</b> <button id="clearFilters" style="margin-left:8px">Clear all filters</button></div>`;
+  }).join("") || `<div class="hint" style="padding:12px"><b>Aucune carte ne correspond</b> <button id="clearFilters" style="margin-left:8px">Effacer tous les filtres</button></div>`;
   $("#moreBtn").classList.toggle("hidden", list.length <= poolLimit);
 }
 
@@ -121,14 +121,14 @@ $("#notes").oninput = e => { deck.notes = e.target.value; scheduleSave(); };
 $("#saveBtn").onclick = () => save();
 $("#exportBtn").onclick = async () => { await save(); $("#exportText").value = await RB.exportDeck(DID); $("#modal").classList.remove("hidden"); };
 $("#closeModal").onclick = () => $("#modal").classList.add("hidden");
-$("#copyBtn").onclick = async () => { try { await navigator.clipboard.writeText($("#exportText").value); toast("Copied"); } catch (e) { $("#exportText").select(); } };
+$("#copyBtn").onclick = async () => { try { await navigator.clipboard.writeText($("#exportText").value); toast("Copié"); } catch (e) { $("#exportText").select(); } };
 
 const setState = t => $("#saveState").textContent = t;
-function scheduleSave() { dirty = true; setState("Unsaved changes…"); clearTimeout(saveTimer); saveTimer = setTimeout(save, 600); }
+function scheduleSave() { dirty = true; setState("Pas encore enregistré…"); clearTimeout(saveTimer); saveTimer = setTimeout(save, 600); }
 async function save() {
-  clearTimeout(saveTimer); dirty = false; const seq = ++saveSeq; setState("Saving…");
-  try { const d = await RB.saveDeck(DID, deck); if (seq === saveSeq) { report = d.report; renderValidation(); setState("Saved ✓ " + new Date().toLocaleTimeString()); } }
-  catch (e) { dirty = true; setState("Save failed ✕ — " + e.message); }
+  clearTimeout(saveTimer); dirty = false; const seq = ++saveSeq; setState("Enregistrement…");
+  try { const d = await RB.saveDeck(DID, deck); if (seq === saveSeq) { report = d.report; renderValidation(); setState("Enregistré ✓ " + new Date().toLocaleTimeString("fr-FR")); } }
+  catch (e) { dirty = true; setState("Échec ✕ " + RB.errText(e)); }
 }
 window.addEventListener("pagehide", () => { if (dirty) save(); });
 window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
@@ -139,9 +139,9 @@ window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); 
   const [list, d] = await Promise.all([RB.allCards(), RB.getDeck(DID)]);
   if (!d) { location.href = "decks.html"; return; }
   initData(list); deck = d.deck; report = d.report;
-  if (!cards.length) { $("#banner").innerHTML = "⚠ No One Piece cards in the catalogue yet. Run <code>./run.sh onepiece</code> in the scanner folder, then reload."; $("#banner").classList.remove("hidden"); }
+  if (!cards.length) { $("#banner").innerHTML = "⚠ Pas encore de cartes One Piece dans le catalogue. Lance <code>./run.sh onepiece</code> dans le dossier du scanner, puis recharge la page."; $("#banner").classList.remove("hidden"); }
   $("#deckName").value = deck.name; $("#notes").value = deck.notes || "";
   $("#pdom").innerHTML += [...new Set(cards.flatMap(c => c.domains))].sort().map(x => `<option>${esc(x)}</option>`).join("");
   $("#pset").innerHTML += [...new Set(cards.map(c => c.set_id))].sort((a, b) => OP.cmpKeys(OP.setSortKey(a), OP.setSortKey(b))).map(x => `<option>${esc(x)}</option>`).join("");
-  setState("Saved ✓"); render(); renderPool();
+  setState("Enregistré ✓"); render(); renderPool();
 })();

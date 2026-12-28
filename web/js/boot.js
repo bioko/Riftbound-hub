@@ -19,6 +19,17 @@
     b.className = "banner " + cls; b.innerHTML = html;
   }
 
+  // ---------- what the website is: short version (ⓘ next to the title on the home page), longer version (login box) ----------
+  const aboutShort = `<b>C'est quoi ce site&nbsp;?</b><p>Un site de collection entre copains, pour partager les cartes qu'on a et celles qu'on recherche, sur Riftbound et One Piece.</p>
+    <p>Compte tes cartes, note ce que tu veux échanger, construis tes decks, puis envoie ton lien de partage aux copains.</p>`;
+  const aboutLong = `<div class="about"><h3>Le coin des Copains</h3>
+    <p>Un site de collection entre copains, pour partager les cartes qu'on a et celles qu'on recherche, sur <b>Riftbound</b> et <b>One Piece</b>.</p>
+    <ul><li><b>Ta collection</b> Compte tes cartes et suis ta progression set par set.</li>
+      <li><b>Tes échanges</b> Indique ce que tu veux échanger et ce que tu recherches.</li>
+      <li><b>Tes decks</b> Construis-les et vois tout de suite les cartes qui te manquent.</li>
+      <li><b>Le partage</b> Envoie un lien aux copains pour leur montrer ta collection.</li></ul>
+    <p class="hint">Le compte sert à enregistrer tes cartes. Les autres joueurs ne voient rien tant que tu n'actives pas le partage.</p></div>`;
+
   // ---------- top bar (website pages have an empty <header class="top" data-page="...">; the scanner page has its own) ----------
   const GAMES = { riftbound: "Riftbound", onepiece: "One Piece" };
   const top = $("header.top");
@@ -29,13 +40,15 @@
     const page = top.dataset.page, game = document.body.dataset.game;
     const link = (href, text, on) => `<a href="${href}"${on ? ' class="on" aria-current="page"' : ""}>${text}</a>`;
     let mid = "";
-    if (game) mid = menu("gameMenu", esc(GAMES[game]), Object.keys(GAMES).map(g => link(gameUrl(g, page), esc(GAMES[g]), g === game)).join(""), "Change game")
+    if (game) mid = menu("gameMenu", esc(GAMES[game]), Object.keys(GAMES).map(g => link(gameUrl(g, page), esc(GAMES[g]), g === game)).join(""), "Changer de jeu")
       + `<nav>${link(gameUrl(game, "collection"), "Collection", page === "collection")}${link(gameUrl(game, "decks"), "Decks", page === "decks")}</nav>`;
     else if (page !== "home") mid = `<nav>${Object.keys(GAMES).map(g => link(gameUrl(g, "collection"), esc(GAMES[g]))).join("")}</nav>`;
-    top.innerHTML = `<a class="brand" href="${esc(site("index.html"))}" title="Home"><img class="logo" src="${esc(site("favicon.png"))}" alt="">Le coin des Copains</a>
+    top.innerHTML = `<a class="brand" href="${esc(site("index.html"))}" title="Accueil"><img class="logo" src="${esc(site("favicon.png"))}" alt="">Le coin des Copains</a>${page === "home" ? `<div class="menu" id="aboutMenu"><button class="menubtn" aria-haspopup="true" aria-expanded="false" title="C'est quoi ce site ?" aria-label="C'est quoi ce site ?"><span class="infoi" aria-hidden="true">i</span></button><div class="menulist aboutbox" hidden>${aboutShort}</div></div>` : ""}
       ${mid ? `<div class="mid">${mid}</div>` : ""}<div class="user"></div>`;
     const setOpen = (m, on) => { m.querySelector(".menulist").hidden = !on; m.querySelector(".menubtn").setAttribute("aria-expanded", on); };
-    document.addEventListener("click", e => {          // open / close the menus; a click anywhere else closes them
+    document.addEventListener("click", e => {
+      if (e.target.closest(".aboutbox")) return;       // reading or selecting the text keeps it open
+      // open / close the menus; a click anywhere else closes them
       const b = e.target.closest(".menubtn"), mine = b && b.closest(".menu");
       top.querySelectorAll(".menu").forEach(m => setOpen(m, m === mine && m.querySelector(".menulist").hidden));
     });
@@ -54,7 +67,7 @@
       const href = a.dataset.site + (shareTok && !LOCAL ? "?share=" + encodeURIComponent(shareTok) : "");
       a.href = site(href);
     });
-    nav.querySelectorAll("a[data-scanner]").forEach(a => { a.href = CFG.SCANNER_URL || "http://127.0.0.1:8000"; if (!LOCAL) { a.target = "_blank"; a.title = "Opens the scanner running on your computer"; } });
+    nav.querySelectorAll("a[data-scanner]").forEach(a => { a.href = CFG.SCANNER_URL || "http://127.0.0.1:8000"; if (!LOCAL) { a.target = "_blank"; a.title = "Ouvre le scanner qui tourne sur ton ordinateur"; } });
   }
 
   async function userMenu() {
@@ -64,46 +77,46 @@
     if (top) {
       const acc = esc(site("account.html"));
       top.querySelector(".user").innerHTML = menu("userMenu", `<span class="avatar">${esc([...name][0] || "?").toUpperCase()}</span><span class="uname">${esc(name)}</span>`,
-        `<a href="${acc}">My account</a><a href="${acc}#share">Share links</a><button id="signOut">Sign out</button>`, "Your account");
+        `<a href="${acc}">Mon compte</a><a href="${acc}#share">Liens de partage</a><button id="signOut">Se déconnecter</button>`, "Ton compte");
       $("#signOut").onclick = signOut;
       return;
     }
-    const acct = LOCAL && !CFG.SITE_URL ? `<a href="#" style="pointer-events:none">👤 ${esc(name)}</a>` : `<a href="${site("account.html")}" title="Account and sharing">👤 ${esc(name)}</a>`;
-    nav.insertAdjacentHTML("beforeend", acct + `<a href="#" id="signOut">Sign out</a>`);
+    const acct = LOCAL && !CFG.SITE_URL ? `<a href="#" style="pointer-events:none">👤 ${esc(name)}</a>` : `<a href="${site("account.html")}" title="Compte et partage">👤 ${esc(name)}</a>`;
+    nav.insertAdjacentHTML("beforeend", acct + `<a href="#" id="signOut">Se déconnecter</a>`);
     $("#signOut").onclick = signOut;
   }
 
   function showLogin(done) {
     const d = document.createElement("div"); d.className = "popup"; d.id = "loginBox";
-    d.innerHTML = `<div class="modalbox" style="max-width:380px">
-      <h3 style="margin-top:0" id="lgTitle">Sign in</h3>
-      <input type="text" id="lgName" placeholder="Display name" maxlength="30" style="width:100%;margin-bottom:8px;display:none" autocomplete="nickname">
+    d.innerHTML = `<div class="modalbox loginbox">${LOCAL ? "" : aboutLong}<div class="lgform">
+      <h3 style="margin-top:0" id="lgTitle">Se connecter</h3>
+      <input type="text" id="lgName" placeholder="Pseudo" maxlength="30" style="width:100%;margin-bottom:8px;display:none" autocomplete="nickname">
       <input type="email" id="lgMail" placeholder="Email" style="width:100%;margin-bottom:8px" autocomplete="email">
-      <input type="password" id="lgPass" placeholder="Password (6+ characters)" style="width:100%;margin-bottom:8px" autocomplete="current-password">
-      <div class="pbtns"><button id="lgGo" class="primary">Sign in</button><button id="lgSwap">Create an account</button></div>
-      <div id="lgMsg" class="hint" style="margin-top:8px"></div></div>`;
+      <input type="password" id="lgPass" placeholder="Mot de passe (6 caractères min.)" style="width:100%;margin-bottom:8px" autocomplete="current-password">
+      <div class="pbtns"><button id="lgGo" class="primary">Se connecter</button><button id="lgSwap">Créer un compte</button></div>
+      <div id="lgMsg" class="hint" style="margin-top:8px"></div></div></div>`;
     document.body.appendChild(d);
     let signup = false;
     const msg = (t, bad) => { $("#lgMsg", d).textContent = t; $("#lgMsg", d).style.color = bad ? "#e5533d" : ""; };
     $("#lgSwap", d).onclick = () => {
       signup = !signup;
-      $("#lgTitle", d).textContent = signup ? "Create an account" : "Sign in";
-      $("#lgGo", d).textContent = signup ? "Create account" : "Sign in";
-      $("#lgSwap", d).textContent = signup ? "I already have an account" : "Create an account";
+      $("#lgTitle", d).textContent = signup ? "Créer un compte" : "Se connecter";
+      $("#lgGo", d).textContent = signup ? "Créer mon compte" : "Se connecter";
+      $("#lgSwap", d).textContent = signup ? "J'ai déjà un compte" : "Créer un compte";
       $("#lgName", d).style.display = signup ? "" : "none"; msg("");
     };
     const go = async () => {
       const email = $("#lgMail", d).value.trim(), pw = $("#lgPass", d).value;
-      if (!email || pw.length < 6) return msg("Enter your email and a password of at least 6 characters.", true);
+      if (!email || pw.length < 6) return msg("Entre ton email et un mot de passe d'au moins 6 caractères.", true);
       $("#lgGo", d).disabled = true; msg("…");
       try {
         if (signup) {
           const r = await RB.signUp(email, pw, $("#lgName", d).value.trim() || email.split("@")[0]);
-          if (r.needsConfirm) { msg("Account created. Check your email and click the confirmation link, then sign in here.");
-            $("#lgGo", d).disabled = false; return $("#lgSwap", d).click(); }
+          if (r.needsConfirm) { $("#lgGo", d).disabled = false; $("#lgSwap", d).click();      // back to "sign in" (this clears the message, so show it after)
+            return msg("Compte créé. Ouvre l'email que tu viens de recevoir, clique sur le lien de confirmation, puis connecte-toi ici."); }
         } else await RB.signIn(email, pw);
         d.remove(); done();
-      } catch (e) { msg(e.message || "Something went wrong", true); $("#lgGo", d).disabled = false; }
+      } catch (e) { msg(RB.errText(e), true); $("#lgGo", d).disabled = false; }
     };
     $("#lgGo", d).onclick = go;
     d.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
@@ -113,22 +126,22 @@
   (async function () {
     fixNav();
     if (!RB.configured()) {
-      banner(`⚠ Not configured yet: open <code>web/js/config.js</code> and paste your Supabase project URL and anon key (see the README, step 2).`, "");
+      banner(`⚠ Site pas encore configuré : ouvre <code>web/js/config.js</code> et colle l'adresse et la clé publique de ton projet Supabase (voir le README, étape 2).`, "");
       return;
     }
     try {
-      if (!window.supabase && !CFG._client) throw new Error("the sign-in library (js/vendor/supabase.js) did not load");
+      if (!window.supabase && !CFG._client) throw new Error("la bibliothèque de connexion (js/vendor/supabase.js) ne s'est pas chargée");
       RB.connect();
       if (shareTok && document.body.dataset.shareable !== undefined) {
         const d = await RB.loadShared(shareTok);
-        if (!d) { banner("This share link is not valid, or the owner switched sharing off."); return; }
-        banner(`👀 You are viewing <b>${esc(d.username)}</b>'s collection — read-only.`, "info");
+        if (!d) { banner("Ce lien de partage n'est pas valide, ou son propriétaire a coupé le partage."); return; }
+        banner(`👀 Tu regardes la collection de <b>${esc(d.username)}</b> (lecture seule).`, "info");
         document.body.classList.add("readonly");
         return RB._ok();
       }
       const s = await RB.session();
       if (s) { userMenu(); return RB._ok(); }
       showLogin(() => { userMenu(); RB._ok(); });
-    } catch (e) { banner("⚠ Could not start: " + esc(e.message) + ". Press F12 → Console for details."); }
+    } catch (e) { banner("⚠ Le site n'a pas pu démarrer : " + esc(RB.errText(e)) + " (détails : F12 → Console)"); }
   })();
 })();

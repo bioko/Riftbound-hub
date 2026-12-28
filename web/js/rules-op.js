@@ -46,25 +46,25 @@
     const leader = byId[deck.leader];
     const main = Object.fromEntries(Object.entries(deck.main || {}).filter(([cid]) => byId[cid]));
     const n = sum(main);
-    add(leader, "Leader: " + (leader ? leader.name : "pick a Leader"));
-    if (n <= 50) add(n === 50, `Main deck: ${n}/50 cards`); else add(false, `Main deck: ${n} cards — exactly 50 are required`);
+    add(leader, "Leader : " + (leader ? leader.name : "choisis un Leader"));
+    if (n <= 50) add(n === 50, `Main deck : ${n}/50 cartes`); else add(false, `Main deck : ${n} cartes (il en faut exactement 50)`);
     const leadersIn = Object.keys(main).filter(c => byId[c].kind === "leader").map(c => byId[c].name);
-    add(!leadersIn.length, !leadersIn.length ? "No Leader cards in the main deck" : "Leaders can't go in the main deck: " + [...new Set(leadersIn)].join(", "));
+    add(!leadersIn.length, !leadersIn.length ? "Aucun Leader dans le main deck" : "Un Leader ne va pas dans le main deck : " + [...new Set(leadersIn)].join(", "));
     const per = new Map();
     for (const [cid, q] of Object.entries(main)) { const k = key(byId[cid]), cur = per.get(k) || [byId[cid].name, 0]; per.set(k, [cur[0], cur[1] + q]); }
     const over = [...per].filter(([, [, q]]) => q > 4).map(([k, [nm, q]]) => `${q}× ${nm} (${k})`);
-    add(!over.length, !over.length ? "Max 4 copies per card number (all arts together)" : "More than 4 copies: " + over.slice(0, 6).join(", "));
+    add(!over.length, !over.length ? "4 exemplaires maximum par numéro de carte (tous arts confondus)" : "Plus de 4 exemplaires : " + over.slice(0, 6).join(", "));
     if (leader) {
       const lc = new Set(leader.domains.map(norm));
       const off = Object.keys(main).filter(c => !byId[c].domains.some(d => lc.has(norm(d)))).map(c => byId[c].name);
-      add(!off.length, !off.length ? `All cards match the Leader's colour (${leader.domains.join(" / ")})` : "Wrong colour for this Leader: " + [...new Set(off)].sort().slice(0, 6).join(", "));
+      add(!off.length, !off.length ? `Toutes les cartes ont une couleur du Leader (${leader.domains.join(" / ")})` : "Mauvaise couleur pour ce Leader : " + [...new Set(off)].sort().slice(0, 6).join(", "));
     }
     const need = new Map();
     for (const [cid, q] of Object.entries(main)) { const c = byId[cid], k = key(c); need.set(k, [c.name, (need.has(k) ? need.get(k)[1] : 0) + q]); }
     if (leader) { const k = key(leader); need.set(k, [leader.name, (need.has(k) ? need.get(k)[1] : 0) + 1]); }
     const missing = [];
     for (const [k, [nm, q]] of need) { const have = owned[k] || 0; if (have < q) missing.push({ name: `${nm} (${k})`, need: q, have }); }
-    add(!missing.length, !missing.length ? "You own every card in this deck" : `Missing ${missing.reduce((a, m) => a + m.need - m.have, 0)} card(s) from your collection`, "warn");
+    add(!missing.length, !missing.length ? "Tu possèdes toutes les cartes de ce deck" : `Il manque ${missing.reduce((a, m) => a + m.need - m.have, 0)} carte(s) dans ta collection`, "warn");
     return { checks, missing, legal: checks.filter(c => c.level === "error").every(c => c.ok), counts: { main: n, leader: leader ? 1 : 0 } };
   }
 
@@ -109,7 +109,7 @@
   function cleanDeck(d) {
     const main = {};
     for (const [k, v] of Object.entries(d.main || {})) { const n = Math.max(0, Math.min(99, parseInt(v, 10) || 0)); if (n > 0) main[String(k)] = n; }
-    return { name: ((d.name || "Untitled deck").trim().slice(0, 80)) || "Untitled deck", notes: (d.notes || "").slice(0, 5000),
+    return { name: ((d.name || "Deck sans nom").trim().slice(0, 80)) || "Deck sans nom", notes: (d.notes || "").slice(0, 5000),
       content: { leader: d.leader || null, main } };
   }
 

@@ -11,6 +11,19 @@
   const mem = { catalog: {}, own: null, decks: null, trade: null, want: null };
   const PAGE = 1000;                       // Supabase returns at most 1000 rows per request
 
+  // error messages come from Supabase / the browser in English: the usual ones in French, the others as they are
+  const ERR = [
+    [/invalid login credentials/i, "Email ou mot de passe incorrect."],
+    [/already (been )?registered/i, "Un compte existe déjà avec cet email."],
+    [/email not confirmed/i, "Confirme d'abord ton email : clique sur le lien que tu as reçu."],
+    [/rate limit|for security purposes/i, "Trop de tentatives, réessaie un peu plus tard."],
+    [/password should|weak.?password/i, "Mot de passe trop faible : choisis-en un plus long."],
+    [/validate email|email address .*invalid/i, "Cette adresse email n'est pas valide."],
+    [/signups? not allowed|signups? (are )?disabled/i, "Les inscriptions sont fermées pour le moment."],
+    [/failed to fetch|networkerror|load failed/i, "Connexion impossible, vérifie ton accès à internet."],
+    [/not signed in|jwt expired/i, "Tu n'es plus connecté : recharge la page."],
+  ];
+  RB.errText = e => { const m = String((e && e.message) || e || ""), r = ERR.find(([re]) => re.test(m)); return r ? r[1] : m || "Une erreur est survenue."; };
   const must = ({ data, error }) => { if (error) throw new Error(error.message || String(error)); return data; };
   async function fetchAll(make) {
     const out = [];
@@ -253,7 +266,7 @@
     const { L, id } = listKey(key);
     try { must(await RB.connect().rpc(L.save, { p_card: id, p_qty: qty })); return true; }
     catch (e) {
-      syncErr = notInstalled(e) ? `run ${L.sql} in the Supabase SQL Editor` : e.message;
+      syncErr = notInstalled(e) ? `lance ${L.sql} dans le SQL Editor de Supabase` : RB.errText(e);
       if (!pend.has(key)) pend.set(key, qty);        // try again, unless it was changed meanwhile
       return false;
     }
@@ -268,7 +281,7 @@
       for (const [id, p] of batch) {
         if (listKey(id)) { if (!await saveQty(id, p)) failed++; continue; }
         try { must(await RB.connect().rpc("adjust_card", { p_card: id, p_normal: p.n, p_foil: p.f, p_note: "manual" })); }
-        catch (e) { failed++; syncErr = e.message; const q = pend.get(id) || { n: 0, f: 0 }; q.n += p.n; q.f += p.f; pend.set(id, q); }
+        catch (e) { failed++; syncErr = RB.errText(e); const q = pend.get(id) || { n: 0, f: 0 }; q.n += p.n; q.f += p.f; pend.set(id, q); }
       }
       flushing = null;
       if (failed) { emit("error"); syncTimer = setTimeout(RB.flush, 8000); } else { syncErr = ""; emit(pend.size ? "pending" : "saved"); if (pend.size) syncTimer = setTimeout(RB.flush, RB.SYNC_DELAY); }
@@ -283,7 +296,7 @@
       const a = e.target.closest && e.target.closest("a[href]");
       if (!a || !(pend.size || flushing) || a.target === "_blank" || /^#|^javascript:/.test(a.getAttribute("href") || "")) return;
       e.preventDefault(); const href = a.href;
-      RB.flush().then(() => { if (pend.size && !confirm("Your last changes could not be saved yet. Leave anyway?")) return; pend.clear(); location.href = href; });
+      RB.flush().then(() => { if (pend.size && !confirm("Tes derniers changements ne sont pas encore enregistrés. Quitter quand même ?")) return; pend.clear(); location.href = href; });
     }, true);
   }
   RB.setIgnored = async function (id, v) {
@@ -334,15 +347,15 @@
     mem.decks = [row, ...(await allDeckRows())];
     return row.id;
   }
-  RB.createDeck = async name => insertDeck((name || "New deck").trim().slice(0, 80) || "New deck", "", {});
+  RB.createDeck = async name => insertDeck((name || "Nouveau deck").trim().slice(0, 80) || "Nouveau deck", "", {});
   RB.importDeck = async function (text, name) {
     const { byId } = await context(), g = G(), { deck, unknown } = g.importText(text, byId);
-    deck.name = name || "Imported deck";
+    deck.name = name || "Deck importé";
     const c = g.cleanDeck(deck);
     return { id: await insertDeck(c.name, c.notes, c.content), unknown };
   };
   RB.duplicateDeck = async function (id) {
-    const d = (await RB.getDeck(id)).deck, c = G().cleanDeck({ ...d, name: (d.name + " (copy)").slice(0, 80) });
+    const d = (await RB.getDeck(id)).deck, c = G().cleanDeck({ ...d, name: (d.name + " (copie)").slice(0, 80) });
     return insertDeck(c.name, c.notes, c.content);
   };
   RB.deleteDeck = async function (id) {

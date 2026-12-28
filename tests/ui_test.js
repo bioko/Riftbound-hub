@@ -29,19 +29,27 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
 (async () => {
   // 1. not configured
   let p = await open("riftbound/collection.html", { configured: false });
-  ok(/Not configured/.test(p.$("#bootBanner").textContent), "unconfigured site shows setup banner");
+  ok(/pas encore configuré/.test(p.$("#bootBanner").textContent), "unconfigured site shows setup banner");
 
   // 2. login overlay, sign up, then page loads
   const F = makeFake(rows);
   p = await open("riftbound/collection.html", { fake: F });
   ok(!!p.$("#loginBox"), "not signed in -> login box");
+  ok(/Un site de collection entre copains/.test(p.$("#loginBox .about").textContent) && !p.$("#aboutMenu"), "login box explains the website");
+  F.client.auth.signInWithPassword = (f => async a => { const r = await f(a); return r.error ? { data: null, error: { message: "Invalid login credentials" } } : r; })(F.client.auth.signInWithPassword);
+  type(p.w, p.$("#lgMail"), "no@x.io"); type(p.w, p.$("#lgPass"), "wrong-one"); click(p.w, p.$("#lgGo")); await wait(80);
+  ok(p.$("#lgMsg").textContent === "Email ou mot de passe incorrect.", "sign-in error is in French");
+  const Fc = makeFake(rows); Fc.client.auth.signUp = async () => ({ data: { user: null, session: null }, error: null });
+  const pc = await open("riftbound/collection.html", { fake: Fc });
+  click(pc.w, pc.$("#lgSwap")); type(pc.w, pc.$("#lgMail"), "c@x.io"); type(pc.w, pc.$("#lgPass"), "secret1"); click(pc.w, pc.$("#lgGo")); await wait(80);
+  ok(/lien de confirmation/.test(pc.$("#lgMsg").textContent) && pc.$("#lgTitle").textContent === "Se connecter", "after sign-up, the 'confirm your email' message stays visible");
   ok(p.$$("#grid .ccard").length === 0, "no cards before login");
   click(p.w, p.$("#lgSwap")); type(p.w, p.$("#lgName"), "Tester"); type(p.w, p.$("#lgMail"), "t@x.io"); type(p.w, p.$("#lgPass"), "secret1");
   click(p.w, p.$("#lgGo")); await wait(150);
   ok(!p.$("#loginBox"), "login box closes after sign-up");
   ok(p.$$("#grid .ccard").length === rows.length, `collection renders ${rows.length} cards`);
   ok(/Tester/.test(p.$("#userMenu .menubtn").textContent) && !!p.$("#userMenu #signOut") && p.$("#userMenu .menulist").hidden, "user menu shows the name, closed at first");
-  click(p.w, p.$("#userMenu .uname")); ok(!p.$("#userMenu .menulist").hidden && /My account.*Share links.*Sign out/.test(p.$("#userMenu .menulist").textContent), "clicking the name opens account / share links / sign out");
+  click(p.w, p.$("#userMenu .uname")); ok(!p.$("#userMenu .menulist").hidden && /Mon compte.*Liens de partage.*Se déconnecter/.test(p.$("#userMenu .menulist").textContent), "clicking the name opens account / share links / sign out");
   click(p.w, p.$("#gameMenu .menubtn")); ok(p.$("#userMenu .menulist").hidden && !p.$("#gameMenu .menulist").hidden, "opening the game menu closes the other one");
   click(p.w, p.d.body); ok(p.$("#gameMenu .menulist").hidden, "clicking elsewhere closes it");
   ok(p.$(".brand").getAttribute("href") === "../index.html" && /Le coin des Copains/.test(p.$(".brand").textContent) && p.$("header nav a.on").textContent === "Collection" && !/Scan/.test(p.$("header").textContent), "logo goes home, Collection tab is active, no Scan");
@@ -87,7 +95,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const up = s => s[0].toUpperCase() + s.slice(1), has = (r, d) => r.domains.map(up).includes(d), shown = P => P.$$("#grid .ccard").length;
   const doms = [...new Set(rows.flatMap(r => r.domains.map(up)))], [d1x, d2x] = doms;
   ok(p.$$("#f-colour input").length === doms.length && p.$("#fclear").hidden, "colour filter lists each colour once");
-  await tick(p, "colour", d1x); ok(shown(p) === rows.filter(r => has(r, d1x)).length && shown(p) < rows.length && /Colour: /.test(p.$("#f-colour .fbtn").textContent), "one colour");
+  await tick(p, "colour", d1x); ok(shown(p) === rows.filter(r => has(r, d1x)).length && shown(p) < rows.length && /Couleur : /.test(p.$("#f-colour .fbtn").textContent), "one colour");
   await tick(p, "colour", d2x); ok(shown(p) === rows.filter(r => has(r, d1x) || has(r, d2x)).length && /\(2\)/.test(p.$("#f-colour .fbtn").textContent), "two colours = either");
   const kind = p.$$("#f-kind input").find(i => rows.some(r => r.type === i.value && has(r, d1x))).value;
   await tick(p, "kind", kind); ok(shown(p) === rows.filter(r => (has(r, d1x) || has(r, d2x)) && r.type === kind).length, "colour + type = both");
@@ -102,12 +110,12 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   type(p.w, p.$("#q"), ""); await wait(300);
   const plus = () => card().querySelector('[data-step="1"]'), listBar = k => p.$(`.setbar[data-id="${k}"]`), qty = k => (F.db[k].find(r => r.card_id === first) || {}).qty;
   step("normal", 1); step("normal", 1); await wait(350);       // now own 3 (2 normal + 1 foil)
-  ok(/0 cards/.test(listBar("trading").textContent) && /0 cards/.test(listBar("wants").textContent), "Trading and Wants sets start empty");
+  ok(/0 carte ·/.test(listBar("trading").textContent) && /0 carte ·/.test(listBar("wants").textContent), "Trading and Wants sets start empty");
   const other = p.$$("#grid .ccard").find(n => n.dataset.id !== first); pick("trade", p, other);
   ok(other.querySelector('[data-step="1"]').disabled && !card().querySelector(".t-trade").classList.contains("on"), "a card you don't own cannot be traded; icons are per card");
   step("trade", 1); step("trade", 1); await wait(350);
   ok(F.db.trading.length === 1 && qty("trading") === 2 && num() === "2", "trade 2 of 3 (saved)");
-  ok(/1 card · 2 copies to trade/.test(listBar("trading").textContent), "Trading set counts cards and copies");
+  ok(/1 carte · 2 exemplaires à échanger/.test(listBar("trading").textContent), "Trading set counts cards and copies");
   step("trade", 1); await wait(60);
   ok(qty("trading") === 3 && plus().disabled, "cannot trade more than owned");
   step("normal", -1); await wait(60); pick("trade");
@@ -124,11 +132,11 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   await wait(350);
   ok(F.db.wants.length === 1 && F.db.wants[0].card_id === w2.dataset.id && F.db.wants[0].qty === 4, "want 4 of a card you don't own (saved)");
   click(p.w, listBar("wants")); await wait(60);
-  ok(p.$$("#grid .ccard").length === 1 && /1 card · 4 copies wanted/.test(listBar("wants").textContent), "Wants set shows it");
+  ok(p.$$("#grid .ccard").length === 1 && /1 carte · 4 exemplaires cherchés/.test(listBar("wants").textContent), "Wants set shows it");
   click(p.w, p.$('.setbar[data-id=""]')); await wait(60);
   const ign = p.$$("#grid .ccard")[5], ignId = ign.dataset.id; F.client.rpc = (r => (n, a) => n === "set_ignored" ? Promise.resolve({ data: null, error: null }) : r(n, a))(F.client.rpc);
   click(p.w, ign.querySelector("[data-ign] svg")); await wait(350);
-  ok(!p.$(`.ccard[data-id="${ignId}"]`) && /1 card/.test(listBar("ignored").textContent), "✕ ignores the card");
+  ok(!p.$(`.ccard[data-id="${ignId}"]`) && /1 carte ·/.test(listBar("ignored").textContent), "✕ ignores the card");
   click(p.w, listBar("ignored")); await wait(60); click(p.w, p.$('[data-ign="0"]')); await wait(350);
   click(p.w, p.$('.setbar[data-id=""]')); await wait(60);
   ok(!!p.$(`.ccard[data-id="${ignId}"]`), "and it can be restored");
@@ -141,7 +149,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const opg = await open("onepiece/collection.html", { fake: FO });
   const oc = opg.$(`.ccard[data-id="${rows[0].id}"]`); ok(!oc.querySelector('[data-mode="foil"]') && oc.querySelector(".ctlnum b").textContent === "2", "One Piece: one owned counter, no foil icon");
   pick("trade", opg, oc); click(opg.w, oc.querySelector('[data-step="1"]')); await wait(350);
-  ok(/Trading \(1\)/.test(opg.$('#setSel option[value="trading"]').textContent), "One Piece: Trading in the set list");
+  ok(/Échanges \(1\)/.test(opg.$('#setSel option[value="trading"]').textContent), "One Piece: Trading in the set list");
   await tick(opg, "tags", "Baroque Works"); ok(shown(opg) === 3, "One Piece: filter by crew");
   await tick(opg, "tags", "Straw Hat Crew"); ok(shown(opg) === 4, "One Piece: two crews");
   await tick(opg, "rarity", "SR"); ok(shown(opg) === 2 && /Super Rare/.test(opg.$("#f-rarity .fbtn").textContent), "One Piece: crew + rarity");
@@ -165,7 +173,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(!!lt || true, "(legend tile lookup)");
   if (lt) { click(ed.w, lt); await wait(900); }
   ok(F.db.decks[0].content.legend === legend.id, "adding a Legend autosaves to the database");
-  ok(ed.$("#saveState").textContent.includes("Saved"), "save state shows saved");
+  ok(ed.$("#saveState").textContent.includes("Enregistré"), "save state shows saved");
   const saved = JSON.stringify(F.db.decks[0].content);
   click(ed.w, ed.$("#pool .tile [data-zoom]")); await wait(60);
   ok(!!ed.$("#zoomOv .zinfo h2"), "magnifier in the card pool opens the zoom");
@@ -191,7 +199,10 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
 
   // 6. hub stats
   const hub = await open("index.html", { fake: F });
-  ok(hub.$$(".pick").length === 2 && /cards owned/.test(hub.$(".pick.ready").textContent), "hub shows 2 game boxes with stats");
+  ok(hub.$$(".pick").length === 2 && /cartes possédées/.test(hub.$(".pick.ready").textContent), "hub shows 2 game boxes with stats");
+  click(hub.w, hub.$("#aboutMenu .infoi")); ok(!hub.$("#aboutMenu .aboutbox").hidden, "ⓘ on the home page opens the explanation");
+  click(hub.w, hub.$("#aboutMenu .aboutbox p")); ok(!hub.$("#aboutMenu .aboutbox").hidden, "clicking inside keeps it open");
+  click(hub.w, hub.d.body); ok(hub.$("#aboutMenu .aboutbox").hidden, "clicking elsewhere closes it");
   ok(!/League/.test(hub.d.body.textContent), "no 'League' subtitle");
 
   // 7. account: share
@@ -203,7 +214,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   // 8. shared (read-only) view as an anonymous visitor
   const F2 = makeFake(rows); F2.db.profiles = F.db.profiles; F2.db.collection = F.db.collection; F2.db.decks = F.db.decks; F2.db.trading = F.db.trading; F2.db.wants = F.db.wants; F2.db.session = null;
   const sh = await open("riftbound/collection.html", { fake: F2, search: "?share=" + tok });
-  ok(!sh.$("#loginBox") && sh.d.body.classList.contains("readonly") && /read-only/.test(sh.$("#bootBanner").textContent), "share link opens read-only without login");
+  ok(!sh.$("#loginBox") && sh.d.body.classList.contains("readonly") && /lecture seule/.test(sh.$("#bootBanner").textContent), "share link opens read-only without login");
   ok(sh.$$("#grid .ccard").length === rows.length, "shared collection renders");
   ok(sh.$$(".t-trade i").length === 1 && sh.$(".t-trade i").textContent === "2" && sh.$(".t-want i").textContent === "4" && !sh.$("[data-ign]"), "shared view shows trades and wants, without the ignore button");
   const before = JSON.stringify(F.db.collection);
@@ -213,7 +224,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(shd.$$(".deckcard").length >= 1, "shared decks listed");
   ok(shd.$$(".top .mid a").every(a => a.getAttribute("href").endsWith("?share=" + tok)) && !shd.$("#userMenu"), "shared view: links keep the share link, no user menu");
   const bad = await open("riftbound/collection.html", { fake: F2, search: "?share=nope" });
-  ok(/not valid/.test(bad.$("#bootBanner").textContent), "bad token message");
+  ok(/n'est pas valide/.test(bad.$("#bootBanner").textContent), "bad token message");
   const noShare = await open("riftbound/editor.html", { fake: F2, search: "?id=1&share=" + tok });
   ok(!!noShare.$("#loginBox"), "editor never opens in share mode (login required)");
 

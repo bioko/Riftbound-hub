@@ -52,9 +52,9 @@
       : stat("Energy", c.energy) + stat(RB.icon("might") + "Might", c.might) + stat("Power", c.power);
     const body = op ? [x.effect && `<p>${text(x.effect)}</p>`, x.trigger && `<p><b>[Trigger]</b> ${text(x.trigger.replace(/^\s*\[Trigger\]\s*/i, ""))}</p>`]
       : [x.text && rbText(x.text), x.flavor && `<p class="zflavor">${text(unhtml(x.flavor))}</p>`];
-    const own = op ? `Owned: <b>${fresh.total}</b> / ${fresh.max}` : `Owned: <b>${fresh.normal}</b> normal · <b>${fresh.foil}</b> foil (limit ${fresh.max})`;
+    const own = op ? `Possédées : <b>${fresh.total}</b> / ${fresh.max}` : `Possédées : <b>${fresh.normal}</b> normales · <b>${fresh.foil}</b> foil (limite ${fresh.max})`;
     return `<h2>${esc(c.name)}</h2>
-      <div class="zsub">${esc(c.set_label || c.set_id)} · ${esc(c.set_id)} ${esc(c.number_text || "")}${c.rarity ? " · " + RB.icon(c.rarity) + esc(c.rarity) : ""}${c.alt_art ? " · alternate art" : ""}</div>
+      <div class="zsub">${esc(c.set_label || c.set_id)} · ${esc(c.set_id)} ${esc(c.number_text || "")}${c.rarity ? " · " + RB.icon(c.rarity) + esc(c.rarity) : ""}${c.alt_art ? " · art alternatif" : ""}</div>
       <div class="zchips">${chips}</div><div class="zstats">${stats}</div>${body.filter(Boolean).join("")}
       <div class="zown">${own}</div>`;
   }
@@ -74,7 +74,7 @@
     list = cards && cards.length ? cards : [card]; idx = Math.max(0, list.findIndex(c => c.id === card.id)); if (!list[idx] || list[idx].id !== card.id) { list = [card]; idx = 0; }
     close();
     ov = document.createElement("div"); ov.className = "zoomov"; ov.id = "zoomOv";
-    ov.innerHTML = `<div class="zoombox"><button class="zx" title="Close (Esc)">✕</button><button class="zprev" title="Previous (←)">‹</button><button class="znext" title="Next (→)">›</button>
+    ov.innerHTML = `<div class="zoombox"><button class="zx" title="Fermer (Échap)">✕</button><button class="zprev" title="Précédente (←)">‹</button><button class="znext" title="Suivante (→)">›</button>
       <div class="zimg"></div><div class="zinfo"></div></div>`;
     ov.addEventListener("click", e => { if (e.target === ov || e.target.classList.contains("zx")) close(); else if (e.target.classList.contains("zprev")) step(-1); else if (e.target.classList.contains("znext")) step(1); });
     document.body.appendChild(ov); document.addEventListener("keydown", onKey); draw();

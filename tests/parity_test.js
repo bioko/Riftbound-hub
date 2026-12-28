@@ -2,10 +2,12 @@
 const R = require("../web/js/rules.js"), fs = require("fs"), assert = require("assert");
 const F = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const byId = {}; F.cards.forEach(c => byId[c.id] = c);
+// the website's messages are in French, the Python ones in English: compare the numbers in them, and everything else exactly
+const neutral = rep => ({ ...rep, checks: rep.checks.map(c => ({ ...c, text: (c.text.match(/\d+/g) || []).join(" ") })) });
 let n = 0, legal = 0;
 for (const k of F.cases) {
   const rep = R.validate(k.deck, byId, F.owned);
-  assert.deepStrictEqual(rep, k.report, "validate mismatch for deck " + k.deck.id);
+  assert.deepStrictEqual(neutral(rep), neutral(k.report), "validate mismatch for deck " + k.deck.id);
   const s = R.summary(k.deck, byId, F.owned);
   assert.deepStrictEqual(s, k.summary, "summary mismatch " + k.deck.id);
   assert.strictEqual(R.exportText(k.deck, byId), k.export, "export mismatch " + k.deck.id);

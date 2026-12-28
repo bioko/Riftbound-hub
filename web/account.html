@@ -1,19 +1,19 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Account</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css?v=15"></head><body data-root="">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Mon compte</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css?v=16"></head><body data-root="">
 <header class="top" data-page="account"></header>
 <div class="acct">
-  <section><h3>Display name</h3>
-    <div class="controls"><input type="text" id="uname" maxlength="30" style="flex:1"><button id="saveName" class="primary">Save</button></div>
+  <section><h3>Pseudo</h3>
+    <div class="controls"><input type="text" id="uname" maxlength="30" style="flex:1"><button id="saveName" class="primary">Enregistrer</button></div>
     <div class="hint" id="email"></div></section>
-  <section id="share"><h3>Share my collection</h3>
-    <p class="hint" style="margin-top:0">Anyone with the link can <b>see</b> your collection and decklists (never change them). Switch it off or make a new link at any time.</p>
-    <label><input type="checkbox" id="shareOn"> Sharing is on</label>
+  <section id="share"><h3>Partager ma collection</h3>
+    <p class="hint" style="margin-top:0">Toute personne qui a le lien peut <b>voir</b> ta collection et tes decks (jamais les modifier). Tu peux couper le partage ou changer de lien quand tu veux.</p>
+    <label><input type="checkbox" id="shareOn"> Activer le partage</label>
     <div id="shareBox" class="hidden" style="margin-top:10px">
       <div class="hint" style="margin:0 0 4px">Riftbound</div>
-      <div class="controls"><input type="text" id="shareUrl" readonly style="flex:1"><button id="copyShare" class="primary">Copy</button></div>
+      <div class="controls"><input type="text" id="shareUrl" readonly style="flex:1"><button id="copyShare" class="primary">Copier</button></div>
       <div class="hint" style="margin:10px 0 4px">One Piece</div>
-      <div class="controls"><input type="text" id="shareUrlOp" readonly style="flex:1"><button id="copyShareOp" class="primary">Copy</button></div>
-      <div class="pbtns" style="margin-top:10px"><button id="newShare">Make new links (the old ones stop working)</button></div>
+      <div class="controls"><input type="text" id="shareUrlOp" readonly style="flex:1"><button id="copyShareOp" class="primary">Copier</button></div>
+      <div class="pbtns" style="margin-top:10px"><button id="newShare">Créer de nouveaux liens (les anciens ne marcheront plus)</button></div>
     </div></section>
 </div>
 <script src="js/vendor/supabase.js"></script>

@@ -222,7 +222,9 @@ body.readonly .ctlnum button{visibility:hidden}
 @media(max-width:600px){
 .ed-top{flex-wrap:wrap;gap:8px;padding:8px 10px}
 .ed-top a{white-space:nowrap}
-.ed-top #saveState{flex:1 1 0;min-width:0;margin:0;text-align:right;font-size:11px}
+.ed-top #saveState{order:2;flex:1 0 100%;min-width:0;margin:0;font-size:11px}.ed-top #saveBtn{margin-left:auto}
+.dbtns{flex-wrap:wrap}.dbtns button{padding:4px 7px}
+.curve{width:100%;gap:3px}.cbar{flex:1 1 0;width:auto;min-width:0}
 .ed-top .name-input{order:1;flex:1 0 100%;min-width:0;max-width:none}
 }
 
@@ -293,4 +295,19 @@ header.top{flex-wrap:wrap;gap:6px 8px;padding:8px 10px}
 .facets{display:flex;flex-wrap:wrap;flex-basis:100%;gap:6px}.fbtn{padding:6px 9px;font-size:13px;gap:5px}#fclear{padding:6px 9px;font-size:13px}
 .fpanel{position:fixed;top:auto;left:8px;right:8px;bottom:8px;max-height:70vh;box-shadow:0 0 0 100vmax #0008}
 .fsearch{width:100%}.flist{max-height:55vh}.flist label{padding:9px 8px}
+}
+
+/* what the website is: (i) on the home page, and next to the login form */
+#aboutMenu{margin-left:-14px}#aboutMenu .menubtn{padding:8px}
+.infoi{width:20px;height:20px;border:1.5px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;font:italic 700 13px/1 Georgia,serif;color:var(--dim)}
+.menubtn:hover .infoi,.menubtn[aria-expanded=true] .infoi{color:var(--txt)}
+.aboutbox{width:320px;padding:14px 16px;font-size:14px;line-height:1.5}.aboutbox p{margin:8px 0 0;color:#c3cad9}
+.modalbox.loginbox{width:min(380px,92%);max-height:94vh;overflow:auto}
+.loginbox:has(.about){width:min(780px,92%);display:grid;grid-template-columns:1.25fr 1fr;padding:0}
+.loginbox .about{padding:24px;border-right:1px solid var(--line);font-size:14px;line-height:1.5}.loginbox:has(.about) .lgform{padding:24px}
+.about h3{margin:0;font-size:20px}.about p{margin:8px 0 0}.about ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px;color:#c3cad9}.about li b{display:block;color:var(--txt)}.about p.hint{margin-top:14px}
+@media(max-width:600px){
+#aboutMenu{margin-left:-4px}.aboutbox{position:fixed;top:56px;left:10px;right:10px;width:auto}
+.loginbox:has(.about){display:block}.loginbox .about{padding:16px;border-right:0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4}.loginbox:has(.about) .lgform{padding:16px}
+.about h3{font-size:18px}.about ul{margin-top:10px;gap:5px}.about li b{display:inline}.about li b::after{content:" :"}.about p.hint{margin-top:10px}
 }

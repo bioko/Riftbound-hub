@@ -39,14 +39,14 @@ function changed() { render(); renderPool(); scheduleSave(); }
 function addCard(c, zone) {
   if (c.kind === "legend") deck.legend = c.id;
   else if (c.kind === "battlefield") {
-    if (deck.battlefields.some(id => byId[id] && nm(byId[id]) === nm(c))) return toast("That battlefield is already in the deck");
-    if (deck.battlefields.length >= 3) return toast("3 battlefields max");
+    if (deck.battlefields.some(id => byId[id] && nm(byId[id]) === nm(c))) return toast("Ce Battlefield est déjà dans le deck");
+    if (deck.battlefields.length >= 3) return toast("3 Battlefields maximum");
     deck.battlefields.push(c.id);
   } else if (c.kind === "rune") {
-    if (runeTotal() >= 12) return toast("12 runes max");
+    if (runeTotal() >= 12) return toast("12 runes maximum");
     deck.runes[c.id] = (deck.runes[c.id] || 0) + 1;
   } else {
-    if (copiesOf(c.name) >= 3) return toast("3 copies max per card name (sideboard counts)");
+    if (copiesOf(c.name) >= 3) return toast("3 exemplaires maximum par nom de carte (sideboard compris)");
     deck[zone || addTo][c.id] = (deck[zone || addTo][c.id] || 0) + 1;
   }
   changed();
@@ -67,8 +67,8 @@ function cycleVersion(zone, id) {
 }
 function makeChampion(id) {
   const c = byId[id], l = byId[deck.legend];
-  if (!l) return toast("Pick a Legend first");
-  if (copiesOf(c.name) >= 3 && !(byId[deck.champion] && nm(byId[deck.champion]) === nm(c))) return toast("3 copies max per card name");
+  if (!l) return toast("Choisis d'abord une Legend");
+  if (copiesOf(c.name) >= 3 && !(byId[deck.champion] && nm(byId[deck.champion]) === nm(c))) return toast("3 exemplaires maximum par nom de carte");
   deck.champion = id; changed();
 }
 function moveOne(zone, id) {
@@ -79,7 +79,7 @@ function moveOne(zone, id) {
 function runeStep(id, d) {
   if (!byId[id]) return;
   if (d > 0) {
-    if (runeTotal() >= 12) return toast("12 runes max");
+    if (runeTotal() >= 12) return toast("12 runes maximum");
     deck.runes[id] = (deck.runes[id] || 0) + 1;
   } else {
     if (!deck.runes[id]) return;
@@ -91,15 +91,15 @@ function runeStep(id, d) {
 // ---------- rendering the deck ----------
 function tile(c, { qty = 0, zone, extra = "" } = {}) {
   const cost = costOf(c), bad = qty && zone !== "runes" && (owned[nm(c)] || 0) < copiesOf(c.name) && zone !== "legend" && zone !== "battlefield" ? " bad" : "";
-  const btns = [`<button data-act="rm" title="Remove one">×</button>`];
+  const btns = [`<button data-act="rm" title="En retirer un">×</button>`];
   const side = [];
-  if (["main", "side", "rune"].includes(zone)) side.push(`<button data-act="add" title="Add one">+</button>`);
-  if (zone === "main" || zone === "side") side.push(`<button data-act="mv" title="Move one to ${zone === "main" ? "sideboard" : "main deck"}">⇄</button>`);
-  if (zone === "main" && c.is_champion) side.push(`<button data-act="champ" title="Make Chosen Champion">★</button>`);
-  if (printingsOf(c).length > 1) side.push(`<button data-act="ver" title="Switch version / art">⟳</button>`);
+  if (["main", "side", "rune"].includes(zone)) side.push(`<button data-act="add" title="En ajouter un">+</button>`);
+  if (zone === "main" || zone === "side") side.push(`<button data-act="mv" title="En déplacer un vers le ${zone === "main" ? "sideboard" : "main deck"}">⇄</button>`);
+  if (zone === "main" && c.is_champion) side.push(`<button data-act="champ" title="Choisir comme Chosen Champion">★</button>`);
+  if (printingsOf(c).length > 1) side.push(`<button data-act="ver" title="Changer de version / d'art">⟳</button>`);
   return `<div class="tile ${c.orientation === "landscape" ? "land" : ""}" data-id="${esc(c.id)}" data-zone="${zone}">
-    <div class="imgwrap"><button class="zoombtn" data-zoom title="Zoom">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
-      ${cost != null ? `<span class="cost">${cost}</span>` : ""}${qty ? `<span class="qty${bad}" title="${bad ? "You own " + (owned[nm(c)] || 0) : ""}">${qty}</span>` : ""}
+    <div class="imgwrap"><button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+      ${cost != null ? `<span class="cost">${cost}</span>` : ""}${qty ? `<span class="qty${bad}" title="${bad ? "Tu en as " + (owned[nm(c)] || 0) : ""}">${qty}</span>` : ""}
       <div class="tbtns">${btns.join("")}</div><div class="abtns">${side.join("")}</div></div>
     <div class="tname" title="${esc(c.name)}">${esc(c.name)}</div><div class="tcode">${esc(code(c))}</div>${extra}</div>`;
 }
@@ -118,26 +118,26 @@ const bestOwned = list => [...list].sort((a, b) => b.total - a.total || (promo(a
 function runeTile(c, nArts) {
   const n = deck.runes[c.id] || 0;
   return `<div class="runetile ${n ? "on" : ""} ${c.orientation === "landscape" ? "land" : ""}" data-rid="${esc(c.id)}">
-    <div class="imgwrap" title="Click to add one">${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
-      ${n ? `<span class="qty">${n}</span>` : ""}<span class="own${c.total ? "" : " none"}">own ${c.total}</span></div>
+    <div class="imgwrap" title="Clique pour en ajouter une">${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+      ${n ? `<span class="qty">${n}</span>` : ""}<span class="own${c.total ? "" : " none"}">j'ai ${c.total}</span></div>
     <div class="rctl"><button data-rid="${esc(c.id)}" data-d="-1" ${n ? "" : "disabled"}>−</button><b>${n}</b><button data-rid="${esc(c.id)}" data-d="1">+</button></div>
     <div class="tname" title="${esc(c.name)}">${esc(c.name)}</div><div class="tcode">${esc(c.set_id)} ${esc(c.number_text)}</div>
-    ${nArts > 1 ? `<button class="chart" data-rchange="${esc(c.id)}">Change art</button>` : ""}</div>`;
+    ${nArts > 1 ? `<button class="chart" data-rchange="${esc(c.id)}">Changer l'art</button>` : ""}</div>`;
 }
 
 function runesPanel() {
-  if (!byId[deck.legend]) return `<div class="hint">Pick a Legend to see its runes.</div>`;
+  if (!byId[deck.legend]) return `<div class="hint">Choisis une Legend pour voir ses runes.</div>`;
   const all = runePrintings(), idn = [...identity()], byDom = {};
   all.forEach(c => (byDom[rdom(c)] ||= []).push(c));
   const doms = [...idn.filter(d => byDom[d]), ...Object.keys(byDom).filter(d => !idn.includes(d))];
-  if (!doms.length) return `<div class="hint">No rune cards found for this legend.</div>`;
+  if (!doms.length) return `<div class="hint">Aucune rune trouvée pour cette Legend.</div>`;
   return doms.map(d => {
     const list = byDom[d]; let tiles = list.filter(c => deck.runes[c.id]);
     if (!tiles.length) tiles = [list.includes(byId[runePick[d]]) ? byId[runePick[d]] : bestOwned(list)];
     const inDeck = tiles.some(c => deck.runes[c.id]);
     return `<div class="rgroup" style="--col:${DOMCOL[d] || "#888"}"><div class="rglabel">${RB.icon(d)}${esc(list[0].domains[0])}</div>
       <div class="rgtiles">${tiles.map(c => runeTile(c, list.length)).join("")}
-      ${inDeck && list.length > tiles.length ? `<button class="addart" data-radd="${esc(d)}" title="Use a second art for this colour">＋ another art</button>` : ""}</div></div>`;
+      ${inDeck && list.length > tiles.length ? `<button class="addart" data-radd="${esc(d)}" title="Utiliser un deuxième art pour cette couleur">＋ un autre art</button>` : ""}</div></div>`;
   }).join("");
 }
 
@@ -154,11 +154,11 @@ function openRunePicker(dom, currentId) {
   el.dataset.dom = dom; el.dataset.cur = currentId || "";
   const list = runePrintings().filter(c => rdom(c) === dom)
     .sort((a, b) => b.total - a.total || (a.alt_art ? 1 : 0) - (b.alt_art ? 1 : 0) || a.set_id.localeCompare(b.set_id) || (a.number || 0) - (b.number || 0));
-  el.innerHTML = `<div class="modalbox wide"><h3 style="margin-top:0">${currentId ? "Change" : "Add another"} ${esc(dom)} rune art</h3>
+  el.innerHTML = `<div class="modalbox wide"><h3 style="margin-top:0">${currentId ? "Changer l'art" : "Ajouter un autre art"} : rune ${esc(dom)}</h3>
     <div class="pickgrid">${list.map(c => `<div class="ptile ${c.id === currentId ? "cur" : ""}" data-pick="${esc(c.id)}">
-      <div class="imgwrap">${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}<span class="own${c.total ? "" : " none"}">own ${c.total}</span></div>
+      <div class="imgwrap">${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}<span class="own${c.total ? "" : " none"}">j'ai ${c.total}</span></div>
       <div class="tname" title="${esc(c.name)}">${esc(c.name)}</div><div class="tcode">${esc(c.set_id)} ${esc(c.number_text)}</div></div>`).join("")}</div>
-    <div class="pbtns"><button id="pickClose">Close</button></div></div>`;
+    <div class="pbtns"><button id="pickClose">Fermer</button></div></div>`;
   el.classList.remove("hidden");
 }
 function choosePrinting(dom, cur, id) {
@@ -168,7 +168,7 @@ function choosePrinting(dom, cur, id) {
     const q = deck.runes[cur] || 0;
     if (q) { delete deck.runes[cur]; deck.runes[id] = (deck.runes[id] || 0) + q; } else runePick[dom] = id;
   } else {
-    if (runeTotal() >= 12) return toast("12 runes max");
+    if (runeTotal() >= 12) return toast("12 runes maximum");
     deck.runes[id] = (deck.runes[id] || 0) + 1;
   }
   changed();
@@ -178,7 +178,7 @@ function render() {
   const l = byId[deck.legend], ch = byId[deck.champion];
   const bfs = deck.battlefields.map(i => byId[i]).filter(Boolean);
   $("#top").innerHTML = `
-    <div class="zone"><div class="zlabel">LEGEND</div>${l ? tile(l, { qty: 1, zone: "legend" }) : empty("Pick a Legend", "pick-legend")}</div>
+    <div class="zone"><div class="zlabel">LEGEND</div>${l ? tile(l, { qty: 1, zone: "legend" }) : empty("Choisir une Legend", "pick-legend")}</div>
     <div class="zone"><div class="zlabel">CHAMPION</div>${ch ? tile(ch, { qty: 1, zone: "champion" }) : empty("Chosen Champion", "pick-champ")}</div>
     <div class="zone"><div class="zlabel">BATTLEFIELD <span>${bfs.length}/3</span></div><div class="row">
       ${bfs.map(c => tile(c, { qty: 1, zone: "battlefield" })).join("")}${bfs.length < 3 ? empty("Battlefield", "pick-bf") : ""}</div></div>
@@ -191,11 +191,11 @@ function render() {
     list.sort(sortE); const n = list.reduce((a, [, q]) => a + q, 0);
     if (!n && key !== "side") return "";
     return `<details class="sec" data-sec="${key}" ${openSec[key] ? "open" : ""}><summary>${label} <b>${n}${key === "side" ? "/10" : ""}</b></summary>
-      <div class="row wrap">${list.map(([c, q]) => tile(c, { qty: q, zone })).join("") || `<span class="hint">Empty — switch “Add to” to Sideboard to fill it.</span>`}</div></details>`;
+      <div class="row wrap">${list.map(([c, q]) => tile(c, { qty: q, zone })).join("") || `<span class="hint">Vide : règle « Ajouter au » sur Sideboard pour le remplir.</span>`}</div></details>`;
   };
   const side = Object.entries(deck.side).map(([id, q]) => [byId[id], q]).filter(([c]) => c);
   $("#sections").innerHTML = sec("unit", "UNIT", secs.unit, "main") + sec("spell", "SPELL", secs.spell, "main") + sec("gear", "GEAR", secs.gear, "main")
-    + sec("other", "OTHER", secs.other, "main") + sec("side", "SIDEBOARD", side, "side");
+    + sec("other", "AUTRES", secs.other, "main") + sec("side", "SIDEBOARD", side, "side");
   renderValidation();
 }
 
@@ -206,29 +206,29 @@ function renderValidation() {
   const add = (c, q) => { if (c && costOf(c) != null) curve[Math.min(7, costOf(c))] += q; };
   Object.entries(deck.main).forEach(([id, q]) => add(byId[id], q)); add(byId[deck.champion], 1);
   const mx = Math.max(1, ...curve);
-  $("#validation").innerHTML = `<div class="vhead ${report.legal ? "ok" : "bad"}">${report.legal ? "✓ Legal deck" : `✕ ${bad} issue${bad > 1 ? "s" : ""} to fix`}
+  $("#validation").innerHTML = `<div class="vhead ${report.legal ? "ok" : "bad"}">${report.legal ? "✓ Deck légal" : `✕ ${bad} problème${bad > 1 ? "s" : ""} à corriger`}
       <span class="hint"> Main ${report.counts.main}/40 · Runes ${report.counts.runes}/12 · Battlefields ${report.counts.battlefields}/3</span></div>
     <div class="vwrap"><ul class="vlist">${report.checks.map(c => `<li class="${c.ok ? "ok" : c.level === "warn" ? "warn" : "bad"}">${c.ok ? "✓" : c.level === "warn" ? "⚠" : "✕"} ${esc(c.text)}</li>`).join("")}</ul>
-    <div class="curve" title="Energy cost curve of the main deck">${curve.map((n, i) => `<div class="cbar"><i style="height:${(70 * n / mx)}px"></i><b>${n || ""}</b><span>${i === 7 ? "7+" : i}</span></div>`).join("")}</div></div>
-    ${report.missing.length ? `<details class="missing"><summary>Missing from your collection (${report.missing.reduce((a, m) => a + m.need - m.have, 0)} cards)</summary>
-      ${report.missing.map(m => `<div>${m.need - m.have}× ${esc(m.name)} <span class="hint">(have ${m.have}, need ${m.need})</span></div>`).join("")}</details>` : ""}`;
+    <div class="curve" title="Courbe de coût en Energy du main deck">${curve.map((n, i) => `<div class="cbar"><i style="height:${(70 * n / mx)}px"></i><b>${n || ""}</b><span>${i === 7 ? "7+" : i}</span></div>`).join("")}</div></div>
+    ${report.missing.length ? `<details class="missing"><summary>Manquantes dans ta collection (${report.missing.reduce((a, m) => a + m.need - m.have, 0)})</summary>
+      ${report.missing.map(m => `<div>${m.need - m.have}× ${esc(m.name)} <span class="hint">(tu en as ${m.have} sur ${m.need})</span></div>`).join("")}</details>` : ""}`;
 }
 
 // ---------- pool ----------
 function emptyPool(f) {
   const active = [];
-  if (f.q) active.push(`search “${esc(f.q)}”`);
-  if (f.type) active.push("type: " + esc($("#ptype").selectedOptions[0].textContent));
-  if (f.dom) active.push("domain: " + esc(f.dom));
-  if (f.set) active.push("set: " + esc(f.set));
-  if (f.fit) active.push("fits your Legend" + (deck.legend ? ` (${esc(byId[deck.legend].name)}: ${esc(byId[deck.legend].domains.join(" + ") || "no domains in data")})` : ""));
-  if (f.ownedOnly) active.push("owned only");
+  if (f.q) active.push(`recherche « ${esc(f.q)} »`);
+  if (f.type) active.push("type : " + esc($("#ptype").selectedOptions[0].textContent));
+  if (f.dom) active.push("domaine : " + esc(f.dom));
+  if (f.set) active.push("set : " + esc(f.set));
+  if (f.fit) active.push("compatible avec ta Legend" + (deck.legend ? ` (${esc(byId[deck.legend].name)}: ${esc(byId[deck.legend].domains.join(" + ") || "aucun domaine dans les données")})` : ""));
+  if (f.ownedOnly) active.push("seulement tes cartes");
   let why = "";
-  if (f.type === "champion" && !cards.some(c => c.is_champion)) why = `<p class="warn">Your card data has no champion units at all — it was probably synced with an older version. Run <code>./run.sh sync</code>, then reload.</p>`;
-  else if (f.q && !cards.some(c => c.name.toLowerCase().includes(f.q))) why = `<p class="warn">No card in your database has “${esc(f.q)}” in its name.</p>`;
-  else if (f.fit && deck.legend) why = `<p class="hint">Tip: untick “Fit my Legend” to see cards outside the Legend's domains.</p>`;
-  return `<div class="hint" style="padding:12px"><b>No card matches</b> ${active.length ? "(" + active.join(" + ") + ")" : ""}${why}
-    <button id="clearFilters" style="margin-top:8px">Clear all filters</button></div>`;
+  if (f.type === "champion" && !cards.some(c => c.is_champion)) why = `<p class="warn">Les données ne contiennent aucune champion unit : elles viennent sûrement d'une ancienne version. Lance <code>./run.sh sync</code>, puis recharge la page.</p>`;
+  else if (f.q && !cards.some(c => c.name.toLowerCase().includes(f.q))) why = `<p class="warn">Aucune carte n'a « ${esc(f.q)} » dans son nom.</p>`;
+  else if (f.fit && deck.legend) why = `<p class="hint">Astuce : décoche « Compatible avec ma Legend » pour voir les cartes des autres domaines.</p>`;
+  return `<div class="hint" style="padding:12px"><b>Aucune carte ne correspond</b> ${active.length ? "(" + active.join(" + ") + ")" : ""}${why}
+    <button id="clearFilters" style="margin-top:8px">Effacer tous les filtres</button></div>`;
 }
 function renderPool() {
   const q = $("#q").value.trim().toLowerCase(), type = $("#ptype").value, dom = $("#pdom").value, set = $("#pset").value;
@@ -251,9 +251,9 @@ function renderPool() {
       : c.kind === "battlefield" ? deck.battlefields.filter(id => byId[id] && nm(byId[id]) === nm(c)).length : copiesOf(c.name);
     const own = owned[nm(c)] || 0, cost = costOf(c);
     return `<div class="tile ${c.orientation === "landscape" ? "land" : ""} ${inDeck >= 3 && c.kind !== "rune" ? "maxed" : ""}" data-id="${esc(c.id)}" data-zone="pool" title="${esc(c.name)}">
-      <div class="imgwrap"><button class="zoombtn" data-zoom title="Zoom">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
-      ${cost != null ? `<span class="cost">${cost}</span>` : ""}${inDeck ? `<span class="qty">${inDeck}</span>` : ""}<span class="own${own ? "" : " none"}">own ${own}</span>
-      ${c.is_champion ? `<div class="abtns" style="opacity:1"><button data-act="champ" title="Make Chosen Champion">★</button></div>` : ""}</div>
+      <div class="imgwrap"><button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+      ${cost != null ? `<span class="cost">${cost}</span>` : ""}${inDeck ? `<span class="qty">${inDeck}</span>` : ""}<span class="own${own ? "" : " none"}">j'ai ${own}</span>
+      ${c.is_champion ? `<div class="abtns" style="opacity:1"><button data-act="champ" title="Choisir comme Chosen Champion">★</button></div>` : ""}</div>
       <div class="tname">${esc(c.name)}</div><div class="tcode">${esc(code(c))}</div></div>`;
   }).join("") || emptyPool({ q, type, dom, set, fit, ownedOnly });
   $("#moreBtn").classList.toggle("hidden", list.length <= poolLimit);
@@ -307,17 +307,17 @@ $("#exportBtn").onclick = async () => {
   $("#modal").classList.remove("hidden");
 };
 $("#closeModal").onclick = () => $("#modal").classList.add("hidden");
-$("#copyBtn").onclick = async () => { try { await navigator.clipboard.writeText($("#exportText").value); toast("Copied"); } catch (e) { $("#exportText").select(); } };
+$("#copyBtn").onclick = async () => { try { await navigator.clipboard.writeText($("#exportText").value); toast("Copié"); } catch (e) { $("#exportText").select(); } };
 
 // ---------- saving ----------
 const setState = t => $("#saveState").textContent = t;
-function scheduleSave() { dirty = true; setState("Unsaved changes…"); clearTimeout(saveTimer); saveTimer = setTimeout(save, 600); }
+function scheduleSave() { dirty = true; setState("Pas encore enregistré…"); clearTimeout(saveTimer); saveTimer = setTimeout(save, 600); }
 async function save() {
-  clearTimeout(saveTimer); dirty = false; const seq = ++saveSeq; setState("Saving…");
+  clearTimeout(saveTimer); dirty = false; const seq = ++saveSeq; setState("Enregistrement…");
   try {
     const d = await RB.saveDeck(DID, deck);
-    if (seq === saveSeq) { report = d.report; renderValidation(); setState("Saved ✓ " + new Date().toLocaleTimeString()); }
-  } catch (e) { dirty = true; setState("Save failed ✕ — " + e.message + " (retrying on next change)"); }
+    if (seq === saveSeq) { report = d.report; renderValidation(); setState("Enregistré ✓ " + new Date().toLocaleTimeString("fr-FR")); }
+  } catch (e) { dirty = true; setState("Échec ✕ " + RB.errText(e) + " (nouvel essai au prochain changement)"); }
 }
 window.addEventListener("pagehide", () => { if (dirty) save(); });
 window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
@@ -330,7 +330,7 @@ window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); 
   if (!d) { location.href = "decks.html"; return; }
   initData(list); deck = d.deck; report = d.report;
   if (!cards.some(c => c.supertype || c.domains.length)) {
-    $("#banner").innerHTML = `⚠ Your card data is missing details the deck builder needs (champion units, domains, costs). It comes from an older catalogue upload. Run <code>./run.sh sync</code> and then <code>./run.sh publish</code> in the scanner folder, then reload this page.`;
+    $("#banner").innerHTML = `⚠ Il manque des informations sur les cartes (champion units, domaines, coûts) : elles viennent d'un ancien catalogue. Lance <code>./run.sh sync</code> puis <code>./run.sh publish</code> dans le dossier du scanner, puis recharge cette page.`;
     $("#banner").classList.remove("hidden");
   }
   $("#deckName").value = deck.name; $("#notes").value = deck.notes || "";
@@ -338,5 +338,5 @@ window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); 
   $("#pdom").innerHTML += doms.map(x => `<option>${esc(x)}</option>`).join("");
   const sets = [...new Set(cards.map(c => c.set_id))].sort();
   $("#pset").innerHTML += sets.map(x => `<option>${esc(x)}</option>`).join("");
-  setState("Saved ✓"); render(); renderPool();
+  setState("Enregistré ✓"); render(); renderPool();
 })();

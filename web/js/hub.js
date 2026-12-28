@@ -1,8 +1,8 @@
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // To add a game later: add an entry here (status "ready") and give it its own pages in web/<id>/ and its own tables.
 const GAMES = [
-  { id: "riftbound", name: "Riftbound", emblem: "R", status: "ready", accent: "#3a8dde", url: "riftbound/collection.html", features: ["Collection", "Deck editor"] },
-  { id: "onepiece", name: "One Piece", emblem: "OP", status: "ready", accent: "#e0463a", url: "onepiece/collection.html", features: ["Collection", "Deck editor"] },
+  { id: "riftbound", name: "Riftbound", emblem: "R", status: "ready", accent: "#3a8dde", url: "riftbound/collection.html", features: ["Collection", "Éditeur de deck"] },
+  { id: "onepiece", name: "One Piece", emblem: "OP", status: "ready", accent: "#e0463a", url: "onepiece/collection.html", features: ["Collection", "Éditeur de deck"] },
 ];
 function draw(stats) {
   document.querySelector("#games").innerHTML = GAMES.map((g, i) => {
@@ -12,8 +12,8 @@ function draw(stats) {
       <div class="info">
         <div class="pname">${esc(g.name)}</div>
         <div class="pfeat">${g.features.map(esc).join(" · ")}</div>
-        ${st ? `<div class="pstats"><div><b>${st.owned}<small style="font-size:12px;color:var(--dim)"> / ${st.cards}</small></b>cards owned</div><div><b>${st.copies}</b>copies</div><div><b>${st.decks}</b>deck${st.decks === 1 ? "" : "s"}</div></div>` : ""}
-        <span class="pgo">${ready ? "Open ▸" : "Coming soon"}</span>
+        ${st ? `<div class="pstats"><div><b>${st.owned}<small style="font-size:12px;color:var(--dim)"> / ${st.cards}</small></b>cartes possédées</div><div><b>${st.copies}</b>exemplaires</div><div><b>${st.decks}</b>deck${st.decks > 1 ? "s" : ""}</div></div>` : ""}
+        <span class="pgo">${ready ? "Ouvrir ▸" : "Bientôt"}</span>
       </div>
     </${tag}>`;
   }).join("");

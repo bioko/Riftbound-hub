@@ -1,18 +1,18 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>One Piece decks</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../style.css?v=15"></head><body data-root="../" data-game="onepiece" data-shareable>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>One Piece – Decks</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../style.css?v=16"></head><body data-root="../" data-game="onepiece" data-shareable>
 <header class="top" data-page="decks"></header>
 <div class="filters">
-  <input type="text" id="newName" placeholder="New deck name…" size="26">
-  <button id="createBtn" class="primary">Create deck</button>
-  <button id="importBtn">Import from text</button>
+  <input type="text" id="newName" placeholder="Nom du nouveau deck…" size="26">
+  <button id="createBtn" class="primary">Créer le deck</button>
+  <button id="importBtn">Importer une liste</button>
   <span id="msg" class="hint" style="align-self:center"></span>
 </div>
 <div id="decks" class="deckgrid"></div>
 <div id="modal" class="popup hidden"><div class="modalbox">
   <h3 id="mTitle" style="margin-top:0"></h3>
-  <input type="text" id="mName" placeholder="Deck name" style="width:100%;margin-bottom:8px">
-  <textarea id="mText" rows="14" style="width:100%" placeholder="Legend:&#10;1 Card name&#10;&#10;MainDeck:&#10;3 Card name&#10;…"></textarea>
-  <div class="pbtns"><button id="mOk" class="primary">Import</button><button id="mCancel">Close</button></div>
+  <input type="text" id="mName" placeholder="Nom du deck" style="width:100%;margin-bottom:8px">
+  <textarea id="mText" rows="14" style="width:100%" placeholder="1xOP01-001&#10;4xOP01-016&#10;4 Nom de la carte&#10;…"></textarea>
+  <div class="pbtns"><button id="mOk" class="primary">Importer</button><button id="mCancel">Fermer</button></div>
   <div id="mInfo" class="hint"></div>
 </div></div>
 <script src="../js/vendor/supabase.js"></script>

@@ -70,15 +70,15 @@
     const bfs = (deck.battlefields || []).filter(b => byId[b]);
     const nMain = sum(main) + (champ ? 1 : 0), nSide = sum(side), nRunes = sum(runes);
 
-    add(legend, "Legend: " + (legend ? legend.name : "pick a Champion Legend"));
+    add(legend, "Legend : " + (legend ? legend.name : "choisis une Champion Legend"));
     const ctags = championTags(legend);
-    if (!champ) add(false, "Chosen Champion: pick one (a champion unit matching your Legend)");
-    else if (legend && ctags.size && !hasAny(champ.tags, ctags)) add(false, `Chosen Champion ${champ.name} does not match your Legend`);
-    else if (!champ.is_champion) add(false, `${champ.name} is not a champion unit`);
-    else add(true, "Chosen Champion: " + champ.name);
+    if (!champ) add(false, "Chosen Champion : choisis-en un (une champion unit qui va avec ta Legend)");
+    else if (legend && ctags.size && !hasAny(champ.tags, ctags)) add(false, `Le Chosen Champion ${champ.name} ne va pas avec ta Legend`);
+    else if (!champ.is_champion) add(false, `${champ.name} n'est pas une champion unit`);
+    else add(true, "Chosen Champion : " + champ.name);
 
-    if (nMain <= 40) add(nMain === 40, `Main deck: ${nMain}/40 cards (Chosen Champion included)`);
-    else add(false, `Main deck: ${nMain} cards — tournaments require exactly 40`, "warn");
+    if (nMain <= 40) add(nMain === 40, `Main deck : ${nMain}/40 cartes (Chosen Champion compris)`);
+    else add(false, `Main deck : ${nMain} cartes (il en faut exactement 40 en tournoi)`, "warn");
 
     const names = new Map();
     const entries = [...Object.entries(main), ...Object.entries(side), ...(champ ? [[champ.id, 1]] : [])];
@@ -87,32 +87,32 @@
       names.set(n, [cur[0], cur[1] + q]);
     }
     const over = [...names.values()].filter(([, q]) => q > 3).map(([n, q]) => `${q}× ${n}`);
-    add(!over.length, !over.length ? "Max 3 copies per card name" : "More than 3 copies: " + over.slice(0, 6).join(", "));
+    add(!over.length, !over.length ? "3 exemplaires maximum par nom de carte" : "Plus de 3 exemplaires : " + over.slice(0, 6).join(", "));
 
     if (legend) {
       const ids = [...Object.keys(main), ...Object.keys(side), ...(champ ? [champ.id] : [])];
       const off = ids.filter(c => byId[c].domains.some(d => !allowed.has(d.toLowerCase()))).map(c => byId[c].name);
       const u = [...new Set(off)].sort().slice(0, 6);
-      add(!off.length, !off.length ? "All cards fit your Legend's domains" : "Outside Legend domains: " + u.join(", "));
+      add(!off.length, !off.length ? "Toutes les cartes respectent les domaines de ta Legend" : "Hors des domaines de ta Legend : " + u.join(", "));
     }
 
-    add(nRunes === 12, `Runes: ${nRunes}/12`);
+    add(nRunes === 12, `Runes : ${nRunes}/12`);
     if (legend) {
       const off = Object.keys(runes).filter(c => byId[c].domains.some(d => !allowed.has(d.toLowerCase()))).map(c => byId[c].name);
-      add(!off.length, !off.length ? "Runes match your Legend's domains" : "Runes outside Legend domains: " + [...new Set(off)].sort().join(", "));
+      add(!off.length, !off.length ? "Les runes respectent les domaines de ta Legend" : "Runes hors des domaines de ta Legend : " + [...new Set(off)].sort().join(", "));
     }
 
     const bfNames = bfs.map(b => norm(byId[b].name));
     add(bfs.length === 3 && new Set(bfNames).size === 3,
-      `Battlefields: ${bfs.length}/3` + (new Set(bfNames).size === bfNames.length ? "" : " (names must differ)"));
+      `Battlefields : ${bfs.length}/3` + (new Set(bfNames).size === bfNames.length ? "" : " (les noms doivent être différents)"));
 
     const sigs = Object.entries(main).filter(([c]) => byId[c].signature);
     const nSig = sigs.reduce((a, [, q]) => a + q, 0);
     const badSig = sigs.map(([c]) => byId[c]).filter(c => ctags.size && !hasAny(c.tags, ctags)).map(c => c.name);
     if (nSig) add(nSig <= 3 && !badSig.length,
-      `Signature cards: ${nSig}/3` + (badSig.length ? " — " + badSig.join(", ") + " do not match your champion" : ""));
+      `Cartes Signature : ${nSig}/3` + (badSig.length ? " (ne vont pas avec ton champion : " + badSig.join(", ") + ")" : ""));
 
-    if (nSide) add(nSide === 10, `Sideboard: ${nSide}/10 (a sideboard has exactly 10 cards, or none)`, "warn");
+    if (nSide) add(nSide === 10, `Sideboard : ${nSide}/10 (exactement 10 cartes, ou aucune)`, "warn");
 
     const need = new Map();
     const bump = (card, q) => { const n = norm(card.name); need.set(n, [card.name, (need.has(n) ? need.get(n)[1] : 0) + q]); };
@@ -120,8 +120,8 @@
     for (const card of [...(champ ? [champ] : []), ...(legend ? [legend] : []), ...bfs.map(b => byId[b])]) bump(card, 1);
     const missing = [];
     for (const [n, [nm, q]] of need) { const have = owned[n] || 0; if (have < q) missing.push({ name: nm, need: q, have }); }
-    add(!missing.length, !missing.length ? "You own every card in this deck (runes not checked)"
-      : `Missing ${missing.reduce((a, m) => a + m.need - m.have, 0)} card(s) from your collection`, "warn");
+    add(!missing.length, !missing.length ? "Tu possèdes toutes les cartes de ce deck (runes non vérifiées)"
+      : `Il manque ${missing.reduce((a, m) => a + m.need - m.have, 0)} carte(s) dans ta collection`, "warn");
 
     return { checks, missing, legal: checks.filter(c => c.level === "error").every(c => c.ok),
       counts: { main: nMain, side: nSide, runes: nRunes, battlefields: bfs.length } };
@@ -183,7 +183,7 @@
   function cleanDeck(d) {
     const qmap = m => { const o = {}; for (const [k, v] of Object.entries(m || {})) { const n = Math.max(0, Math.min(99, parseInt(v, 10) || 0)); if (n > 0) o[String(k)] = n; } return o; };
     return {
-      name: ((d.name || "Untitled deck").trim().slice(0, 80)) || "Untitled deck",
+      name: ((d.name || "Deck sans nom").trim().slice(0, 80)) || "Deck sans nom",
       notes: (d.notes || "").slice(0, 5000),
       content: { legend: d.legend || null, champion: d.champion || null,
         battlefields: [...new Set((d.battlefields || []).map(String))].slice(0, 3),
