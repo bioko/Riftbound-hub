@@ -114,6 +114,10 @@
 
     if (nSide) add(nSide === 10, `Sideboard : ${nSide}/10 (exactement 10 cartes, ou aucune)`, "warn");
 
+    // banned cards (web/js/bans.js; not loaded in the scanner)
+    const B = root.RB_BANS, ban = B && B.checks("riftbound", [...Object.keys(main), ...Object.keys(side), ...Object.keys(runes), ...bfs].map(c => byId[c]).concat(champ || [], legend || []));
+    if (ban) ban.lines.forEach(([ok, text]) => add(ok, text));
+
     const need = new Map();
     const bump = (card, q) => { const n = norm(card.name); need.set(n, [card.name, (need.has(n) ? need.get(n)[1] : 0) + q]); };
     for (const [cid, q] of [...Object.entries(main), ...Object.entries(side)]) bump(byId[cid], q);
@@ -123,7 +127,7 @@
     add(!missing.length, !missing.length ? "Tu possèdes toutes les cartes de ce deck (runes non vérifiées)"
       : `Il manque ${missing.reduce((a, m) => a + m.need - m.have, 0)} carte(s) dans ta collection`, "warn");
 
-    return { checks, missing, legal: checks.filter(c => c.level === "error").every(c => c.ok),
+    return { checks, missing, legal: checks.filter(c => c.level === "error").every(c => c.ok), ...(ban && { banned: ban.count, bannedPairs: ban.pairs }),
       counts: { main: nMain, side: nSide, runes: nRunes, battlefields: bfs.length } };
   }
 
@@ -132,7 +136,7 @@
     return { id: deck.id, name: deck.name, updated: deck.updated, counts: rep.counts, legal: rep.legal,
       issues: rep.checks.filter(c => !c.ok && c.level === "error").length,
       missing: rep.missing.reduce((a, m) => a + m.need - m.have, 0),
-      legend: legend ? { name: legend.name, image: legend.image } : null, domains: legend ? legend.domains : [] };
+      legend: legend ? { name: legend.name, image: legend.image } : null, domains: legend ? legend.domains : [], ...(rep.banned !== undefined && { banned: rep.banned, bannedPairs: rep.bannedPairs }) };
   }
 
   function exportText(deck, byId) {

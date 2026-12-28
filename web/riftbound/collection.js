@@ -83,7 +83,7 @@ function cardHtml(c) {
   const cls = c.total === 0 ? "none" : !op && c.foil >= c.max ? "gold" : c.total >= c.max ? "full" : "";
   return `<div class="ccard ${cls}" data-id="${c.id}">
     <div class="cimg"><div class="cpic">${c.image ? `<img loading="lazy" src="${c.image}" class="${c.orientation === "landscape" ? "land" : ""}">` : ""}</div>${controls(c)}</div>
-    ${usedBadge(c)}
+    ${usedBadge(c)}${RB_BANS.badge(RB.game, c)}
     <div class="cname" title="${c.name}">${c.name}</div>
     <div class="cmeta"><span>${c.set_id} #${c.number_text} ${RB.icon(c.rarity, c.rarity, "rar")}</span><span class="maxbtn" style="cursor:pointer" title="Changer la limite d'exemplaires">${c.total}/${c.max} ✎</span></div></div>`;
 }

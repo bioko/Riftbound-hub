@@ -98,7 +98,7 @@ function tile(c, { qty = 0, zone, extra = "" } = {}) {
   if (zone === "main" && c.is_champion) side.push(`<button data-act="champ" title="Choisir comme Chosen Champion">★</button>`);
   if (printingsOf(c).length > 1) side.push(`<button data-act="ver" title="Changer de version / d'art">⟳</button>`);
   return `<div class="tile ${c.orientation === "landscape" ? "land" : ""}" data-id="${esc(c.id)}" data-zone="${zone}">
-    <div class="imgwrap"><button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+    <div class="imgwrap">${RB_BANS.badge(RB.game, c)}<button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
       ${cost != null ? `<span class="cost">${cost}</span>` : ""}${qty ? `<span class="qty${bad}" title="${bad ? "Tu en as " + (owned[nm(c)] || 0) : ""}">${qty}</span>` : ""}
       <div class="tbtns">${btns.join("")}</div><div class="abtns">${side.join("")}</div></div>
     <div class="tname" title="${esc(c.name)}">${esc(c.name)}</div><div class="tcode">${esc(code(c))}</div>${extra}</div>`;
@@ -251,7 +251,7 @@ function renderPool() {
       : c.kind === "battlefield" ? deck.battlefields.filter(id => byId[id] && nm(byId[id]) === nm(c)).length : copiesOf(c.name);
     const own = owned[nm(c)] || 0, cost = costOf(c);
     return `<div class="tile ${c.orientation === "landscape" ? "land" : ""} ${inDeck >= 3 && c.kind !== "rune" ? "maxed" : ""}" data-id="${esc(c.id)}" data-zone="pool" title="${esc(c.name)}">
-      <div class="imgwrap"><button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+      <div class="imgwrap">${RB_BANS.badge(RB.game, c)}<button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
       ${cost != null ? `<span class="cost">${cost}</span>` : ""}${inDeck ? `<span class="qty">${inDeck}</span>` : ""}<span class="own${own ? "" : " none"}">j'ai ${own}</span>
       ${c.is_champion ? `<div class="abtns" style="opacity:1"><button data-act="champ" title="Choisir comme Chosen Champion">★</button></div>` : ""}</div>
       <div class="tname">${esc(c.name)}</div><div class="tcode">${esc(code(c))}</div></div>`;

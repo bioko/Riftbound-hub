@@ -13,6 +13,7 @@ async function load() {
         <div class="dmeta">${RB.game === "onepiece" ? `Main ${d.counts.main}/50` : `Main ${d.counts.main}/40 · Runes ${d.counts.runes}/12 · BF ${d.counts.battlefields}/3${d.counts.side ? ` · Side ${d.counts.side}` : ""}`}</div>
         <div class="dmeta">${d.legal ? `<span class="ok">✓ Légal</span>` : `<span class="bad">✕ ${d.issues} problème${d.issues > 1 ? "s" : ""}</span>`}
           ${d.missing ? `<span class="warn"> · il manque ${d.missing} carte${d.missing > 1 ? "s" : ""}</span>` : ""}</div>
+        ${d.banned || d.bannedPairs ? `<div class="dmeta"><span class="banbadge">⛔ ${d.banned ? `${d.banned} carte${d.banned > 1 ? "s" : ""} bannie${d.banned > 1 ? "s" : ""}` : "Paire bannie"}</span></div>` : ""}
         <div class="dmeta">Modifié le ${esc(new Date(d.updated).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }))}</div>
         <div class="dbtns"><button data-act="open" class="primary">${RB.readOnly ? "Voir la liste" : "Ouvrir"}</button><button data-act="dup">Dupliquer</button><button data-act="del">Supprimer</button></div>
       </div></div>`).join("") : `<p class="hint" style="padding:0 18px">${RB.readOnly ? "Aucun deck pour le moment." : "Aucun deck pour le moment : donne un nom ci-dessus et appuie sur « Créer le deck »."}</p>`;
@@ -56,7 +57,7 @@ async function deckView(id) {
     ${dk.notes ? `<p class="zflavor" style="white-space:pre-wrap">${esc(dk.notes)}</p>` : ""}
     <div class="dvbtns"><button id="dvCopy" class="primary">Copier la decklist</button></div>
     ${shown.length ? shown.map(([label, l]) => `<h3 class="dvh">${RB.icon(label.replace(/s$/, ""))}${esc(label)} <span>${n(l)}</span></h3><div class="dvgrid">${l.map(([c, q]) => `<div class="dvtile" data-id="${esc(c.id)}">
-      <div class="imgwrap">${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}${q > 1 || label === "Runes" ? `<span class="qty">${q}</span>` : ""}</div><div class="tname">${esc(c.name)}</div></div>`).join("")}</div>`).join("") : `<p class="hint">Ce deck est vide.</p>`}</div>`;
+      <div class="imgwrap">${RB_BANS.badge(RB.game, c)}${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}${q > 1 || label === "Runes" ? `<span class="qty">${q}</span>` : ""}</div><div class="tname">${esc(c.name)}</div></div>`).join("")}</div>`).join("") : `<p class="hint">Ce deck est vide.</p>`}</div>`;
   ov.addEventListener("click", async e => {
     if (e.target === ov || e.target.classList.contains("zx")) return ov.remove();
     if (e.target.id === "dvCopy") { const t = await RB.exportDeck(id); try { await navigator.clipboard.writeText(t); e.target.textContent = "Copié ✓"; } catch (x) { prompt("Copie la decklist :", t); } return; }

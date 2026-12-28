@@ -59,20 +59,24 @@
       const off = Object.keys(main).filter(c => !byId[c].domains.some(d => lc.has(norm(d)))).map(c => byId[c].name);
       add(!off.length, !off.length ? `Toutes les cartes ont une couleur du Leader (${leader.domains.join(" / ")})` : "Mauvaise couleur pour ce Leader : " + [...new Set(off)].sort().slice(0, 6).join(", "));
     }
+    // banned cards (web/js/bans.js; not loaded in the scanner)
+    const B = root.RB_BANS, ban = B && B.checks("onepiece", Object.keys(main).map(c => byId[c]).concat(leader || []));
+    if (ban) ban.lines.forEach(([ok, text]) => add(ok, text));
+
     const need = new Map();
     for (const [cid, q] of Object.entries(main)) { const c = byId[cid], k = key(c); need.set(k, [c.name, (need.has(k) ? need.get(k)[1] : 0) + q]); }
     if (leader) { const k = key(leader); need.set(k, [leader.name, (need.has(k) ? need.get(k)[1] : 0) + 1]); }
     const missing = [];
     for (const [k, [nm, q]] of need) { const have = owned[k] || 0; if (have < q) missing.push({ name: `${nm} (${k})`, need: q, have }); }
     add(!missing.length, !missing.length ? "Tu possèdes toutes les cartes de ce deck" : `Il manque ${missing.reduce((a, m) => a + m.need - m.have, 0)} carte(s) dans ta collection`, "warn");
-    return { checks, missing, legal: checks.filter(c => c.level === "error").every(c => c.ok), counts: { main: n, leader: leader ? 1 : 0 } };
+    return { checks, missing, legal: checks.filter(c => c.level === "error").every(c => c.ok), ...(ban && { banned: ban.count, bannedPairs: ban.pairs }), counts: { main: n, leader: leader ? 1 : 0 } };
   }
 
   function summary(deck, byId, owned) {
     const rep = validate(deck, byId, owned), leader = byId[deck.leader];
     return { id: deck.id, name: deck.name, updated: deck.updated, counts: rep.counts, legal: rep.legal,
       issues: rep.checks.filter(c => !c.ok && c.level === "error").length, missing: rep.missing.reduce((a, m) => a + m.need - m.have, 0),
-      legend: leader ? { name: leader.name, image: leader.image } : null, domains: leader ? leader.domains : [] };
+      legend: leader ? { name: leader.name, image: leader.image } : null, domains: leader ? leader.domains : [], ...(rep.banned !== undefined && { banned: rep.banned, bannedPairs: rep.bannedPairs }) };
   }
 
   // "1xOP01-001" for the leader, then "4xOP01-016" ... (the format deck simulators use). One line per card number.

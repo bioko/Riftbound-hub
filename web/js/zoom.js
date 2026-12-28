@@ -45,7 +45,7 @@
   async function info(c) {
     const x = c.extra || {}, op = RB.game === "onepiece";
     let fresh = c; try { fresh = (await RB.card(c.id)) || c; } catch (e) {}
-    const chips = [c.type, c.supertype && c.supertype !== c.type ? c.supertype : ""].filter(Boolean).map(t => `<span class="zchip">${RB.icon(t)}${esc(t)}</span>`).join("")
+    const chips = (window.RB_BANS ? RB_BANS.badge(RB.game, c) : "") + [c.type, c.supertype && c.supertype !== c.type ? c.supertype : ""].filter(Boolean).map(t => `<span class="zchip">${RB.icon(t)}${esc(t)}</span>`).join("")
       + (c.domains || []).map(d => `<span class="zchip" style="border-color:${COL[String(d).toLowerCase()] || "#667"};color:${COL[String(d).toLowerCase()] || "inherit"}">${RB.icon(d)}${esc(d)}</span>`).join("")
       + (c.tags || []).map(t => `<span class="zchip dim">${esc(t)}</span>`).join("");
     const stats = op ? stat("Cost", c.energy) + stat("Life", x.life) + stat("Power", c.power) + stat("Counter", x.counter) + stat("Attribute", x.attribute)

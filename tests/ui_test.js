@@ -200,6 +200,31 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   try { click(d3.w, d3.$("#mOk")); } catch (e) {} await wait(200);
   ok(F.db.decks.some(d => d.name === "Imported" && d.content.runes && Object.keys(d.content.main).length === 2), "import from text creates deck");
 
+  // 5b. banned cards
+  const uid = F.db.session.user.id, lineOf = P => P.$$("#validation .vlist li").find(l => /banni/i.test(l.textContent));
+  const mains = rows.filter(r => /unit|spell|gear/i.test(r.type)).slice(0, 2).map(r => r.id);
+  const FB = makeFake(rows.map(r => r.id === mains[0] ? { ...r, name: "Riven, Broken Blade (Alternate Art)" } : r)); FB.db.session = F.db.session;
+  const dk = (id, game, content) => ({ id, user_id: uid, game, name: id, notes: "", content, updated_at: "2026-12-01T00:00:00Z" });
+  FB.db.decks.push(dk("bad", "riftbound", { side: { [mains[0]]: 1 }, main: { [mains[1]]: 1 } }), dk("good", "riftbound", { main: { [mains[1]]: 1 } }));
+  const bc = await open("riftbound/collection.html", { fake: FB });
+  ok(bc.$$("#grid .banbadge").length === 1 && !!bc.$(`.ccard[data-id="${mains[0]}"] .banbadge`), "collection: red banner on the banned card only (alternate art too)");
+  click(bc.w, bc.$(`.ccard[data-id="${mains[0]}"] [data-step="1"]`)); await wait(60); ok(bc.$$("#grid .banbadge").length === 1, "banner stays after counting");
+  click(bc.w, bc.$(`.ccard[data-id="${mains[0]}"] img`)); await wait(60); ok(!!bc.$("#zoomOv .zchips .banbadge"), "zoom: banned label");
+  const bd = await open("riftbound/decks.html", { fake: FB });
+  ok(/1 carte bannie/.test(bd.$('[data-id="bad"]').textContent) && !bd.$('[data-id="good"] .banbadge'), "deck list: banned deck marked");
+  const be = await open("riftbound/editor.html", { fake: FB, search: "?id=bad" });
+  ok(lineOf(be).className === "bad" && /Carte bannie : Riven, Broken Blade/.test(lineOf(be).textContent) && !!be.$("#sections .banbadge"), "deck check: banned card in the sideboard is an error");
+  const bg = await open("riftbound/editor.html", { fake: FB, search: "?id=good" });
+  ok(lineOf(bg).className === "ok" && /Aucune carte bannie \(liste du \d\d\/\d\d\/\d{4}\)/.test(lineOf(bg).textContent), "deck check: no banned card");
+  const opc = (id, type, name) => ({ ...rows[0], id, name, game: "onepiece", type, domains: ["Red"], tags: [] });
+  const FP = makeFake([opc("EB05-001_p1", "Leader", "Jewelry Bonney"), opc("OP13-001", "Character", "Monkey.D.Luffy"), opc("OP14-020_p1", "Character", "Dracule Mihawk"), opc("OP99-001", "Character", "Someone")]); FP.db.session = F.db.session;
+  FP.db.decks.push(dk("pair", "onepiece", { leader: "EB05-001_p1", main: { "OP13-001": 1 } }), dk("card", "onepiece", { main: { "OP14-020_p1": 4 } }), dk("fine", "onepiece", { leader: "EB05-001_p1", main: { "OP99-001": 4 } }));
+  const pl = await open("onepiece/decks.html", { fake: FP });
+  ok(/Paire bannie/.test(pl.$('[data-id="pair"]').textContent) && /1 carte bannie/.test(pl.$('[data-id="card"]').textContent) && !pl.$('[data-id="fine"] .banbadge'), "One Piece: banned card and banned pair in the deck list");
+  const pe = await open("onepiece/editor.html", { fake: FP, search: "?id=pair" });
+  ok(lineOf(pe).className === "bad" && /Paire bannie .*Bonney.*Luffy|Paire bannie .*Luffy.*Bonney/.test(lineOf(pe).textContent) && pe.$$("#pool .banbadge").length === 1, "One Piece: pair explained in the deck check; the banner is only on the banned card");
+  ok(![bc, bd, be, bg, pl, pe].some(x => x.errors.length), "no JS errors with banned cards");
+
   // 6. hub stats
   const hub = await open("index.html", { fake: F });
   ok(hub.$$(".pick").length === 2 && /cartes possédées/.test(hub.$(".pick.ready").textContent), "hub shows 2 game boxes with stats");

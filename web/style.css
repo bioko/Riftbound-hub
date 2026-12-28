@@ -230,6 +230,12 @@ body.readonly .ctlnum button{visibility:hidden}
 
 .zlabel i{font-style:normal}
 .setbar .sbt{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.pct{color:var(--dim);font-size:.92em;white-space:nowrap}.pct.done{color:var(--green)}
+/* banned cards */
+.banbadge{display:inline-block;background:#d32f2f;color:#fff;border-radius:6px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+.ccard .banbadge{position:absolute;top:12px;left:12px;z-index:2;cursor:help}.ccard .usedbadge + .banbadge{top:36px}
+.imgwrap .banbadge{position:absolute;top:30px;left:0;right:0;z-index:2;border-radius:0;text-align:center}
+.zchips .banbadge{padding:3px 10px;font-size:12px}
+@media(max-width:600px){.ccard .banbadge{top:5px;left:5px;padding:1px 5px;font-size:9px}.ccard .usedbadge + .banbadge{top:22px}}
 /* top bar */
 header.top{min-height:57px;gap:22px;padding:8px 18px}
 .top a{text-decoration:none}

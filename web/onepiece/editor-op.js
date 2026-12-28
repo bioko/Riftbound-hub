@@ -47,7 +47,7 @@ function tile(c, { qty = 0, zone } = {}) {
   if (zone === "main") side.push(`<button data-act="add" title="En ajouter un">+</button>`);
   if (printings(c).length > 1) side.push(`<button data-act="ver" title="Changer d'art / de version">⟳</button>`);
   return `<div class="tile" data-id="${esc(c.id)}" data-zone="${zone}">
-    <div class="imgwrap"><button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+    <div class="imgwrap">${RB_BANS.badge(RB.game, c)}<button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
       ${c.energy != null && !isLeader(c) ? `<span class="cost">${c.energy}</span>` : ""}${qty ? `<span class="qty${bad}" title="${bad ? "Tu en as " + (owned[key(c)] || 0) : ""}">${qty}</span>` : ""}
       <div class="tbtns"><button data-act="rm" title="En retirer un">×</button></div><div class="abtns">${side.join("")}</div></div>
     <div class="tname" title="${esc(c.name)}">${esc(c.name)}</div><div class="tcode">${esc(c.id)}</div></div>`;
@@ -96,7 +96,7 @@ function renderPool() {
   $("#pool").innerHTML = list.slice(0, poolLimit).map(c => {
     const inDeck = isLeader(c) ? (deck.leader && key(byId[deck.leader]) === key(c) ? 1 : 0) : copiesOf(key(c)), own = owned[key(c)] || 0;
     return `<div class="tile ${inDeck >= 4 ? "maxed" : ""}" data-id="${esc(c.id)}" data-zone="pool" title="${esc(c.name)}">
-      <div class="imgwrap"><button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
+      <div class="imgwrap">${RB_BANS.badge(RB.game, c)}<button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
       ${c.energy != null && !isLeader(c) ? `<span class="cost">${c.energy}</span>` : ""}${inDeck ? `<span class="qty">${inDeck}</span>` : ""}<span class="own${own ? "" : " none"}">j'ai ${own}</span></div>
       <div class="tname">${esc(c.name)}</div><div class="tcode">${esc(key(c))}</div></div>`;
   }).join("") || `<div class="hint" style="padding:12px"><b>Aucune carte ne correspond</b> <button id="clearFilters" style="margin-left:8px">Effacer tous les filtres</button></div>`;
