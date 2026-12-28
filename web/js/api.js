@@ -8,7 +8,7 @@
   const G = game => rules(game || RB.game);
   RB.setGame = g => { RB.game = g || "riftbound"; };
   let _ok; RB.ready = new Promise(r => { _ok = r; }); RB._ok = () => _ok();
-  const mem = { catalog: {}, own: null, decks: null, trade: null };
+  const mem = { catalog: {}, own: null, decks: null, trade: null, want: null };
   const PAGE = 1000;                       // Supabase returns at most 1000 rows per request
 
   const must = ({ data, error }) => { if (error) throw new Error(error.message || String(error)); return data; };
@@ -49,7 +49,7 @@
     if (d.session) RB.user = d.user;
     return { session: d.session, needsConfirm: !d.session };
   };
-  RB.signOut = async () => { await RB.connect().auth.signOut(); RB.user = null; mem.own = mem.decks = mem.trade = null; };
+  RB.signOut = async () => { await RB.connect().auth.signOut(); RB.user = null; mem.own = mem.decks = mem.trade = mem.want = null; };
 
   // ---------- catalogue ----------
   const CKEY = "rb_catalog_v2_", TTL = 15 * 60 * 1000;
@@ -80,20 +80,20 @@
   }
   const setOwn = (id, patch) => { const o = mem.own; if (o) o.set(id, { card_id: id, normal: 0, foil: 0, max_override: null, ignored: false, ...(o.get(id) || {}), ...patch }); };
 
-  // ---------- trading list (a Map: card id -> copies to trade) ----------
-  const noTrading = e => /could not find the (table|function)|does not exist/i.test(e.message);   // supabase/trading.sql not run, or an older version of it
-  async function trade() {
-    if (mem.trade) return mem.trade;
-    const list = cols => fetchAll(() => RB.connect().from("trading").select(cols).order("card_id"));
-    const shared = async fn => must(await RB.connect().rpc(fn, { p_token: RB.shareToken }));
-    const tries = RB.shared
-      ? [async () => Object.entries(await shared("shared_trading_qty") || {}), async () => (await shared("shared_trading") || []).map(id => [id, 1])]
-      : [async () => (await list("card_id,qty")).map(r => [r.card_id, r.qty]), async () => (await list("card_id")).map(r => [r.card_id, 1])];
-    let rows = [];
-    for (const get of tries) {
-      try { rows = await get(); break; } catch (e) { if (!noTrading(e)) throw e; }   // the rest of the collection still works without it
-    }
-    return (mem.trade = new Map(rows));
+  // ---------- trading + wants lists (Maps: card id -> copies) ----------
+  const LISTS = {
+    trade: { table: "trading", save: "set_trading_qty", shared: "shared_trading_qty", sql: "supabase/trading.sql", field: "trading" },
+    want: { table: "wants", save: "set_want_qty", shared: "shared_wants_qty", sql: "supabase/wants.sql", field: "wanted" },
+  };
+  const notInstalled = e => /could not find the (table|function)|does not exist/i.test(e.message);   // the list's .sql file was not run yet
+  async function qtyList(k) {
+    if (mem[k]) return mem[k];
+    const L = LISTS[k]; let rows = [];
+    try {
+      if (RB.shared) rows = Object.entries(must(await RB.connect().rpc(L.shared, { p_token: RB.shareToken })) || {});
+      else rows = (await fetchAll(() => RB.connect().from(L.table).select("card_id,qty").order("card_id"))).map(r => [r.card_id, r.qty]);
+    } catch (e) { if (!notInstalled(e)) throw e; }    // the rest of the collection still works without it
+    return (mem[k] = new Map(rows));
   }
 
   // ---------- decks ----------
@@ -131,13 +131,13 @@
   async function context(game) {
     game = game || RB.game;
     const g = G(game);
-    const [cat, o, drows, tr] = await Promise.all([RB.catalog(false, game), own(), deckRows(game), trade()]);
+    const [cat, o, drows, tr, wa] = await Promise.all([RB.catalog(false, game), own(), deckRows(game), qtyList("trade"), qtyList("want")]);
     const base = imageBase(), usage = usageOf(drows, game);
     const cards = cat.filter(r => !isToken(r)).map(r => {
       const c = g.cardFrom(r, o.get(r.id), base), u = usage[r.id];
       c.extra = r.extra || {};
       c.ignored = !!(o.get(r.id) || {}).ignored;
-      c.trading = tr.get(r.id) || 0;                 // copies to trade
+      c.trading = tr.get(r.id) || 0; c.wanted = wa.get(r.id) || 0;
       c.used = u ? u.qty : 0; c.used_in = u ? u.decks : [];
       return c;
     });
@@ -152,9 +152,9 @@
   RB.filterCards = function (list, { set_id = "", status = "all", q = "" } = {}) {
     q = (q || "").trim().toLowerCase();
     const out = list.filter(c => {
-      if (set_id === "trading") { if (!c.trading) return false; }      // the Trading view mixes all sets, ignored cards included
-      else if ((set_id === "ignored") !== !!c.ignored) return false;  // ignored cards only show in the 'Ignored' (or Trading) view
-      if (set_id && set_id !== "ignored" && set_id !== "trading" && (set_id.startsWith("grp:") ? !(root.RULES_OP && root.RULES_OP.groupOf(c.set_id) === set_id.slice(4)) : c.set_id !== set_id)) return false;
+      if (set_id === "trading" || set_id === "wants") { if (!(set_id === "wants" ? c.wanted : c.trading)) return false; }   // these views mix all sets, ignored cards included
+      else if ((set_id === "ignored") !== !!c.ignored) return false;  // ignored cards only show in the 'Ignored' (or Trading / Wants) view
+      if (set_id && set_id !== "ignored" && set_id !== "trading" && set_id !== "wants" && (set_id.startsWith("grp:") ? !(root.RULES_OP && root.RULES_OP.groupOf(c.set_id) === set_id.slice(4)) : c.set_id !== set_id)) return false;
       if (q && !c.name.toLowerCase().includes(q) && !(c.number_text || "").toLowerCase().includes(q)) return false;
       switch (status) {
         case "owned": return c.total > 0;
@@ -175,15 +175,16 @@
 
   RB.sets = async function () {
     const agg = {};
-    let ign = 0, trading = 0, tradingCopies = 0;
+    let ign = 0, trading = 0, tradingCopies = 0, wants = 0, wantsCopies = 0;
     for (const c of (await context()).cards) {
       if (c.trading) { trading++; tradingCopies += c.trading; }
+      if (c.wanted) { wants++; wantsCopies += c.wanted; }
       if (c.ignored) { ign++; continue; }
       const s = (agg[c.set_id] ||= { set_id: c.set_id, label: c.set_label, cards: 0, owned: 0, copies: 0, target: 0, foils: 0 });
       s.cards++; if (c.total > 0) s.owned++; s.copies += Math.min(c.total, c.max); s.target += c.max; s.foils += c.foil;
     }
     const g = G(), out = Object.values(agg).sort((a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)));
-    out.ignored = ign; out.trading = trading; out.tradingCopies = tradingCopies; return out;
+    out.ignored = ign; out.trading = trading; out.tradingCopies = tradingCopies; out.wants = wants; out.wantsCopies = wantsCopies; return out;
   };
   RB.stats = async function (game) {
     const { cards } = await context(game), rows = await deckRows(game);
@@ -219,7 +220,7 @@
   // adjustFast() updates the local copy immediately (no waiting). The net change per card is sent in ONE request
   // once you stop clicking for RB.SYNC_DELAY ms, when you leave the tab/page, or when you click a link.
   RB.SYNC_DELAY = 5000;
-  const pend = new Map();                      // card id -> { n, f }, "t:" + card id -> copies to trade  (changes not yet saved online)
+  const pend = new Map();                      // card id -> { n, f }, "trade:" / "want:" + card id -> copies  (changes not yet saved online)
   let syncTimer = null, flushing = null, syncState = "saved", syncErr = "";
   const emit = st => { syncState = st; try { RB.onSync && RB.onSync(st, pend.size, syncErr); } catch (e) {} };
   RB.pendingCount = () => pend.size;
@@ -237,20 +238,22 @@
     emit(pend.size ? "pending" : "saved");
     return c;
   };
-  RB.setTradingFast = function (id, qty) {
-    const ctx = mem.lastCtx && mem.lastCtx[RB.game], c = ctx && ctx.byId[id];
-    if (RB.readOnly || !c || !mem.trade) return null;
-    qty = Math.min(999, Math.max(0, qty)); if (qty === c.trading) return c;
-    c.trading = qty; if (qty) mem.trade.set(id, qty); else mem.trade.delete(id);
-    pend.set("t:" + id, qty);
+  RB.setQtyFast = function (k, id, qty) {               // k: "trade" or "want"
+    const ctx = mem.lastCtx && mem.lastCtx[RB.game], c = ctx && ctx.byId[id], field = LISTS[k].field;
+    if (RB.readOnly || !c || !mem[k]) return null;
+    qty = Math.min(999, Math.max(0, qty)); if (qty === c[field]) return c;
+    c[field] = qty; if (qty) mem[k].set(id, qty); else mem[k].delete(id);
+    pend.set(k + ":" + id, qty);
     clearTimeout(syncTimer); syncTimer = setTimeout(RB.flush, RB.SYNC_DELAY);
     emit("pending");
     return c;
   };
-  async function saveTrading(key, qty) {
-    try { must(await RB.connect().rpc("set_trading_qty", { p_card: key.slice(2), p_qty: qty })); return true; }
+  const listKey = key => { const m = /^(trade|want):(.+)$/.exec(key); return m && { L: LISTS[m[1]], id: m[2] }; };
+  async function saveQty(key, qty) {
+    const { L, id } = listKey(key);
+    try { must(await RB.connect().rpc(L.save, { p_card: id, p_qty: qty })); return true; }
     catch (e) {
-      syncErr = noTrading(e) ? "run supabase/trading.sql in the Supabase SQL Editor" : e.message;
+      syncErr = notInstalled(e) ? `run ${L.sql} in the Supabase SQL Editor` : e.message;
       if (!pend.has(key)) pend.set(key, qty);        // try again, unless it was changed meanwhile
       return false;
     }
@@ -263,7 +266,7 @@
     flushing = (async () => {
       let failed = 0;
       for (const [id, p] of batch) {
-        if (id.startsWith("t:")) { if (!await saveTrading(id, p)) failed++; continue; }
+        if (listKey(id)) { if (!await saveQty(id, p)) failed++; continue; }
         try { must(await RB.connect().rpc("adjust_card", { p_card: id, p_normal: p.n, p_foil: p.f, p_note: "manual" })); }
         catch (e) { failed++; syncErr = e.message; const q = pend.get(id) || { n: 0, f: 0 }; q.n += p.n; q.f += p.f; pend.set(id, q); }
       }
@@ -358,7 +361,7 @@
   RB.loadShared = async function (token) {
     const d = must(await RB.connect().rpc("shared_view", { p_token: token }));
     if (!d) return null;
-    RB.shared = d; RB.readOnly = true; RB.shareToken = token; mem.own = mem.decks = mem.trade = null;
+    RB.shared = d; RB.readOnly = true; RB.shareToken = token; mem.own = mem.decks = mem.trade = mem.want = null;
     return d;
   };
   RB.importCollection = async obj => must(await RB.connect().rpc("import_collection", { p_items: obj }));
@@ -367,7 +370,7 @@
     for (const d of list) { const c = R.cleanDeck(d); await insertDeck(c.name, c.notes, c.content); n++; }   // old local decks are Riftbound decks
     return n;
   };
-  RB.reset = () => { mem.own = mem.decks = mem.trade = null; };
+  RB.reset = () => { mem.own = mem.decks = mem.trade = mem.want = null; };
 
   root.RB = RB;
   if (typeof module !== "undefined" && module.exports) module.exports = RB;

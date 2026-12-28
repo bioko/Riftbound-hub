@@ -45,12 +45,16 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
 
   // 3. collection +/- , max, filters, badge
   const first = rows[0].id, card = () => p.$(`.ccard[data-id="${first}"]`);
-  click(p.w, card().querySelector('[data-d="n+"]')); await wait(60);
-  ok(card().querySelector(".counter span").textContent === "1" && F.db.collection[0].normal === 1, "+ adds a normal copy (saved via rpc)");
-  click(p.w, card().querySelector('[data-d="f+"]')); await wait(60);
-  ok(card().querySelectorAll(".counter span")[1].textContent === "1", "+ foil");
-  click(p.w, card().querySelector('[data-d="n-"]')); click(p.w, card().querySelector('[data-d="n-"]')); await wait(100);
-  ok(card().querySelector(".counter span").textContent === "0", "− never below 0");
+  const pick = (m, P = p, el = card()) => click(P.w, el.querySelector(`[data-mode="${m}"]`));                       // choose an icon
+  const step = (m, d) => { pick(m); click(p.w, card().querySelector(`[data-step="${d}"]`)); }, num = () => card().querySelector(".ctlnum b").textContent;
+  const img = card().querySelector("img");
+  step("normal", 1); await wait(60);
+  ok(num() === "1" && F.db.collection[0].normal === 1, "+ adds a normal copy (saved via rpc)");
+  step("foil", 1); await wait(60);
+  ok(num() === "1" && F.db.collection[0].foil === 1 && F.db.collection[0].normal === 1, "foil icon: + adds a foil");
+  step("normal", -1); step("normal", -1); await wait(100);
+  ok(num() === "0" && card().querySelector('[data-mode="foil"] i').textContent === "1", "− never below 0; the number follows the icon");
+  ok(card().querySelector("img") === img, "the picture is not reloaded when counting");
   click(p.w, card().querySelector(".maxbtn")); await wait(60);
   ok(card().querySelector(".maxbtn").textContent.includes("/3"), "custom max (prompt → 3) applied");
   type(p.w, p.$("#status"), "owned"); await wait(60);
@@ -62,36 +66,47 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
 
   // 3b. trading set
   type(p.w, p.$("#q"), ""); await wait(300);
-  const trBtn = d => card().querySelector(`[data-t="${d}"]`), trBar = () => p.$('.setbar[data-id="trading"]'), trQty = () => (F.db.trading.find(r => r.card_id === first) || {}).qty;
-  for (let i = 0; i < 2; i++) click(p.w, card().querySelector('[data-d="n+"]'));   // now own 3 (2 normal + 1 foil)
-  await wait(350);
-  ok(p.$$('#grid [data-t="1"]').length === rows.length && /0 cards/.test(trBar().textContent), "every card has a trade counter");
-  ok(p.$$('#grid [data-t="1"]:not([disabled])').length === 1, "only owned cards can be added to trading");
-  click(p.w, trBtn(1)); click(p.w, trBtn(1)); await wait(350);
-  ok(F.db.trading.length === 1 && trQty() === 2 && card().querySelector(".traderow span").textContent === "2", "trade 2 of 3 (saved)");
-  ok(/1 card · 2 copies to trade/.test(trBar().textContent), "Trading set counts cards and copies");
-  click(p.w, trBtn(1)); await wait(60);
-  ok(trQty() === 3 && trBtn(1).disabled, "cannot trade more than owned");
-  click(p.w, card().querySelector('[data-d="n-"]')); await wait(60);
-  ok(/⚠/.test(card().querySelector(".traderow").textContent), "warns when trading more than what is left");
-  click(p.w, trBar()); await wait(60);
-  ok(p.$$("#grid .ccard").length === 1 && !!card(), "Trading set shows only that card");
-  for (let i = 0; i < 3; i++) click(p.w, trBtn(-1));
+  const plus = () => card().querySelector('[data-step="1"]'), listBar = k => p.$(`.setbar[data-id="${k}"]`), qty = k => (F.db[k].find(r => r.card_id === first) || {}).qty;
+  step("normal", 1); step("normal", 1); await wait(350);       // now own 3 (2 normal + 1 foil)
+  ok(/0 cards/.test(listBar("trading").textContent) && /0 cards/.test(listBar("wants").textContent), "Trading and Wants sets start empty");
+  const other = p.$$("#grid .ccard").find(n => n.dataset.id !== first); pick("trade", p, other);
+  ok(other.querySelector('[data-step="1"]').disabled && !card().querySelector(".t-trade").classList.contains("on"), "a card you don't own cannot be traded; icons are per card");
+  step("trade", 1); step("trade", 1); await wait(350);
+  ok(F.db.trading.length === 1 && qty("trading") === 2 && num() === "2", "trade 2 of 3 (saved)");
+  ok(/1 card · 2 copies to trade/.test(listBar("trading").textContent), "Trading set counts cards and copies");
+  step("trade", 1); await wait(60);
+  ok(qty("trading") === 3 && plus().disabled, "cannot trade more than owned");
+  step("normal", -1); await wait(60); pick("trade");
+  ok(/⚠/.test(num()), "warns when trading more than what is left");
+  click(p.w, listBar("trading")); await wait(60);
+  ok(p.$$("#grid .ccard").length === 1 && !!card() && card().querySelector(".t-trade").classList.contains("on"), "Trading set shows only that card, counter on trade");
+  for (let i = 0; i < 3; i++) step("trade", -1);
   await wait(350);
   ok(F.db.trading.length === 0 && !card(), "back to 0 in the Trading set removes it");
   click(p.w, p.$('.setbar[data-id=""]')); await wait(60);
-  click(p.w, trBtn(1)); click(p.w, trBtn(1)); await wait(350);
-  const F1 = makeFake(rows); F1.db.session = F.db.session; F1.db.trading.push({ user_id: F.db.session.user.id, card_id: first });
-  const from1 = F1.client.from; F1.client.from = t => { const q = from1(t), run = q.run.bind(q); if (t === "trading") q.run = () => /qty/.test(q.sel) ? { data: null, error: { message: "column trading.qty does not exist" } } : run(); return q; };
-  const v1 = await open("riftbound/collection.html", { fake: F1 });
-  ok(/1 card · 1 copy/.test(v1.$('.setbar[data-id="trading"]').textContent), "older trading.sql: marked cards still show, as 1 copy");
+  step("trade", 1); step("trade", 1);
+  const w2 = p.$$("#grid .ccard").find(n => n.dataset.id !== first); pick("want", p, w2);
+  for (let i = 0; i < 4; i++) click(p.w, w2.querySelector('[data-step="1"]'));
+  await wait(350);
+  ok(F.db.wants.length === 1 && F.db.wants[0].card_id === w2.dataset.id && F.db.wants[0].qty === 4, "want 4 of a card you don't own (saved)");
+  click(p.w, listBar("wants")); await wait(60);
+  ok(p.$$("#grid .ccard").length === 1 && /1 card · 4 copies wanted/.test(listBar("wants").textContent), "Wants set shows it");
+  click(p.w, p.$('.setbar[data-id=""]')); await wait(60);
+  const ign = p.$$("#grid .ccard")[5], ignId = ign.dataset.id; F.client.rpc = (r => (n, a) => n === "set_ignored" ? Promise.resolve({ data: null, error: null }) : r(n, a))(F.client.rpc);
+  click(p.w, ign.querySelector("[data-ign] svg")); await wait(350);
+  ok(!p.$(`.ccard[data-id="${ignId}"]`) && /1 card/.test(listBar("ignored").textContent), "✕ ignores the card");
+  click(p.w, listBar("ignored")); await wait(60); click(p.w, p.$('[data-ign="0"]')); await wait(350);
+  click(p.w, p.$('.setbar[data-id=""]')); await wait(60);
+  ok(!!p.$(`.ccard[data-id="${ignId}"]`), "and it can be restored");
+  ok(p.errors.length === 0, "no JS errors with the card controls " + p.errors.join("|"));
   const F0 = makeFake(rows); F0.db.session = F.db.session; delete F0.db.trading;
-  const from0 = F0.client.from; F0.client.from = t => { const q = from0(t); if (t === "trading") q.run = () => ({ data: null, error: { message: "Could not find the table 'public.trading' in the schema cache" } }); return q; };
+  const from0 = F0.client.from; F0.client.from = t => { const q = from0(t); if (t === "trading" || t === "wants") q.run = () => ({ data: null, error: { message: "Could not find the table 'public.trading' in the schema cache" } }); return q; };
   const old = await open("riftbound/collection.html", { fake: F0 });
-  ok(old.$$("#grid .ccard").length === rows.length, "collection still loads when trading.sql was not run");
+  ok(old.$$("#grid .ccard").length === rows.length, "collection still loads when trading.sql / wants.sql were not run");
   const opRows = rows.map(r => ({ ...r, game: "onepiece" })), FO = makeFake(opRows); FO.db.session = F.db.session; FO.db.collection.push({ user_id: F.db.session.user.id, card_id: rows[0].id, normal: 2, foil: 0, max_override: null });
   const opg = await open("onepiece/collection.html", { fake: FO });
-  click(opg.w, opg.$('#grid [data-t="1"]:not([disabled])')); await wait(350);
+  const oc = opg.$(`.ccard[data-id="${rows[0].id}"]`); ok(!oc.querySelector('[data-mode="foil"]') && oc.querySelector(".ctlnum b").textContent === "2", "One Piece: one owned counter, no foil icon");
+  pick("trade", opg, oc); click(opg.w, oc.querySelector('[data-step="1"]')); await wait(350);
   ok(/Trading \(1\)/.test(opg.$('#setSel option[value="trading"]').textContent), "One Piece: Trading in the set list");
   type(opg.w, opg.$("#setSel"), "trading"); await wait(60);
   ok(opg.$$("#grid .ccard").length === 1 && opg.errors.length === 0, "One Piece: Trading set shows the card " + opg.errors.join("|"));
@@ -147,13 +162,13 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const tok = F.db.profiles[0].share_token; ok(!!tok && ac.$("#shareUrl").value.includes("?share=" + tok), "sharing on gives a link");
 
   // 8. shared (read-only) view as an anonymous visitor
-  const F2 = makeFake(rows); F2.db.profiles = F.db.profiles; F2.db.collection = F.db.collection; F2.db.decks = F.db.decks; F2.db.trading = F.db.trading; F2.db.session = null;
+  const F2 = makeFake(rows); F2.db.profiles = F.db.profiles; F2.db.collection = F.db.collection; F2.db.decks = F.db.decks; F2.db.trading = F.db.trading; F2.db.wants = F.db.wants; F2.db.session = null;
   const sh = await open("riftbound/collection.html", { fake: F2, search: "?share=" + tok });
   ok(!sh.$("#loginBox") && sh.d.body.classList.contains("readonly") && /read-only/.test(sh.$("#bootBanner").textContent), "share link opens read-only without login");
   ok(sh.$$("#grid .ccard").length === rows.length, "shared collection renders");
-  ok(sh.$$(".traderow").length === 1 && sh.$(".traderow span").textContent === "2", "shared view shows how many copies are for trade");
+  ok(sh.$$(".t-trade i").length === 1 && sh.$(".t-trade i").textContent === "2" && sh.$(".t-want i").textContent === "4" && !sh.$("[data-ign]"), "shared view shows trades and wants, without the ignore button");
   const before = JSON.stringify(F.db.collection);
-  const b = sh.$('.ccard [data-d="n+"]'); if (b) click(sh.w, b); await wait(80);
+  const b = sh.$('.ccard [data-step="1"]'); click(sh.w, b); await wait(80);
   ok(JSON.stringify(F.db.collection) === before, "clicking + in read-only mode changes nothing");
   const shd = await open("riftbound/decks.html", { fake: F2, search: "?share=" + tok });
   ok(shd.$$(".deckcard").length >= 1, "shared decks listed");

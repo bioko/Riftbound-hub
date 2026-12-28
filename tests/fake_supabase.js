@@ -1,6 +1,6 @@
 // A small in-memory stand-in for the Supabase client, mirroring what schema.sql does (that SQL is tested separately in sql_test.mjs).
 module.exports = function makeFake(catalogRows) {
-  const db = { cards: catalogRows, collection: [], trading: [], history: [], decks: [], profiles: [], seq: 1, users: [], session: null, calls: [] };
+  const db = { cards: catalogRows, collection: [], trading: [], wants: [], history: [], decks: [], profiles: [], seq: 1, users: [], session: null, calls: [] };
   const uid = () => db.session && db.session.user.id;
   const need = () => { if (!uid()) throw new Error("not signed in"); };
   const maxOf = id => { const r = db.collection.find(x => x.user_id === uid() && x.card_id === id), c = db.cards.find(x => x.id === id); return (r && r.max_override) || (c && c.max_copies); };
@@ -23,6 +23,8 @@ module.exports = function makeFake(catalogRows) {
       r.normal = Math.max(0, r.normal - h.d_normal); r.foil = Math.max(0, r.foil - h.d_foil); db.history.splice(db.history.indexOf(h), 1);
       return { card_id: h.card_id, normal: r.normal, foil: r.foil }; },
     set_max: a => { need(); row(a.p_card).max_override = a.p_max || null; return null; },
+    set_want_qty: a => { need(); db.wants = db.wants.filter(x => !(x.user_id === uid() && x.card_id === a.p_card)); if (a.p_qty) db.wants.push({ user_id: uid(), card_id: a.p_card, qty: a.p_qty }); return null; },
+    shared_wants_qty: a => { const p = db.profiles.find(x => x.share_token && x.share_token === a.p_token); return p ? Object.fromEntries(db.wants.filter(x => x.user_id === p.id).map(x => [x.card_id, x.qty])) : {}; },
     set_trading_qty: a => { need(); const r = db.trading.find(x => x.user_id === uid() && x.card_id === a.p_card);
       if (!a.p_qty) { if (r) db.trading.splice(db.trading.indexOf(r), 1); } else if (r) r.qty = a.p_qty; else db.trading.push({ user_id: uid(), card_id: a.p_card, qty: a.p_qty }); return null; },
     shared_trading_qty: a => { const p = db.profiles.find(x => x.share_token && x.share_token === a.p_token); return p ? Object.fromEntries(db.trading.filter(x => x.user_id === p.id).map(x => [x.card_id, x.qty])) : {}; },
@@ -49,8 +51,8 @@ module.exports = function makeFake(catalogRows) {
     then(res, rej) { return Promise.resolve().then(() => this.run()).then(res, rej); }
     run() {
       try {
-        const T = db[this.t], mine = r => !["collection", "trading", "decks", "history"].includes(this.t) || r.user_id === uid();
-        if (["collection", "trading", "decks", "history", "profiles"].includes(this.t) && !uid()) return { data: null, error: { message: "permission denied" } };
+        const T = db[this.t], mine = r => !["collection", "trading", "wants", "decks", "history"].includes(this.t) || r.user_id === uid();
+        if (["collection", "trading", "wants", "decks", "history", "profiles"].includes(this.t) && !uid()) return { data: null, error: { message: "permission denied" } };
         let rows = T.filter(r => mine(r) && (this.t !== "profiles" || r.id === uid()) && this.f.every(([c, v]) => r[c] === v || String(r[c]) === String(v)));
         let out;
         if (this.op === "insert") { const o = { id: db.seq++, user_id: uid(), updated_at: new Date().toISOString(), ...this.patch }; T.push(o); out = [o]; }

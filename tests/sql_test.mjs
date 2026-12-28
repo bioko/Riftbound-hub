@@ -20,6 +20,7 @@ const trading = fs.readFileSync("../supabase/trading.sql", "utf8");
 await db.exec(trading);                                             // fresh install
 await db.exec(`drop table trading; create table trading(user_id uuid not null references auth.users(id) on delete cascade, card_id text not null references cards(id) on delete cascade, added_at timestamptz not null default now(), primary key (user_id, card_id));`);
 for (let i = 0; i < 2; i++) await db.exec(trading);                 // upgrade of the on/off version, then idempotent
+for (let i = 0; i < 2; i++) await db.exec(fs.readFileSync("../supabase/wants.sql", "utf8"));
 await db.exec(`grant all on all tables in schema public to anon, authenticated;`);
 await db.exec(`insert into cards(id,name,set_id,set_label,max_copies) values ('c1','Alpha','OGN','Origins',6),('l1','Legend','OGN','Origins',2),('c2','Beta','OGN','Origins',6);`);
 await db.exec(`insert into auth.users(id,email,raw_user_meta_data) values ('${A}','alice@x.io','{"username":"Alice"}'),('${B}','bob@x.io','{}');`);
@@ -100,16 +101,25 @@ await as(A, "select set_trading_qty('c1', 2)"); await as(A, "select set_trading_
 r = await as(A, "select card_id, qty from trading"); ok(r.rows.length === 1 && r.rows[0].qty === 2, "trading count: set, change, 0 removes");
 r = await as(null, "select set_trading_qty('c1', 1)"); ok(!!r.err, "anon cannot call set_trading_qty");
 
+// wants list
+await as(A, "select set_want_qty('c1', 3)"); await as(A, "select set_want_qty('c1', 5)"); await as(A, "select set_want_qty('c2', 1)"); await as(A, "select set_want_qty('c2', 0)");
+r = await as(A, "select card_id, qty from wants"); ok(r.rows.length === 1 && r.rows[0].qty === 5, "wants: set, change, 0 removes");
+r = await as(B, "select * from wants"); ok(r.rows.length === 0, "bob cannot see alice's wants");
+r = await as(B, `insert into wants(user_id,card_id,qty) values ('${A}','c2',1)`); ok(!!r.err, "direct INSERT into wants refused");
+r = await as(null, "select set_want_qty('c1', 1)"); ok(!!r.err, "anon cannot call set_want_qty");
+
 // sharing
 r = await as(null, "select shared_view('00000000-0000-0000-0000-000000000000')"); ok(one(r) === null, "unknown token -> nothing");
 const tok = one(await as(A, "select set_sharing(true)")); ok(!!tok, "sharing on returns token");
 j = one(await as(null, `select shared_view('${tok}')`)); ok(j.username === "Alice" && j.collection.length === 3 && j.decks.length === 1, "anon with token sees alice's data read-only");
 j = one(await as(null, `select shared_trading('${tok}')`)); ok(j.length === 1 && j[0] === "c1", "share link shows the trading list");
 j = one(await as(null, `select shared_trading_qty('${tok}')`)); ok(j.c1 === 2 && Object.keys(j).length === 1, "share link shows the trading counts");
+j = one(await as(null, `select shared_wants_qty('${tok}')`)); ok(j.c1 === 5 && Object.keys(j).length === 1, "share link shows the wants");
 const tok2 = one(await as(A, "select set_sharing(true, true)")); ok(tok2 !== tok, "regenerate changes the link");
 ok(one(await as(null, `select shared_view('${tok}')`)) === null, "old link stops working");
 await as(A, "select set_sharing(false)"); ok(one(await as(null, `select shared_view('${tok2}')`)) === null, "sharing off disables link");
 ok(one(await as(null, `select shared_trading('${tok2}')`)).length === 0 && one(await as(null, "select shared_trading(null)")).length === 0, "sharing off hides the trading list");
+ok(Object.keys(one(await as(null, `select shared_wants_qty('${tok2}')`))).length === 0, "sharing off hides the wants");
 r = await as(B, `select share_token from profiles where id='${A}'`); ok(r.rows.length === 0, "bob cannot read alice's token");
 
 console.log(fails ? `\n${fails} FAILED` : "\nALL SQL TESTS PASSED");
