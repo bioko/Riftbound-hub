@@ -100,6 +100,12 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   if (lt) { click(ed.w, lt); await wait(900); }
   ok(F.db.decks[0].content.legend === legend.id, "adding a Legend autosaves to the database");
   ok(ed.$("#saveState").textContent.includes("Saved"), "save state shows saved");
+  const saved = JSON.stringify(F.db.decks[0].content);
+  click(ed.w, ed.$("#pool .tile [data-zoom]")); await wait(60);
+  ok(!!ed.$("#zoomOv .zinfo h2"), "magnifier in the card pool opens the zoom");
+  click(ed.w, ed.$("#zoomOv .zx")); click(ed.w, ed.$("#top .tile [data-zoom]")); await wait(700);
+  ok(ed.$("#zoomOv .zinfo h2").textContent === legend.name && JSON.stringify(F.db.decks[0].content) === saved, "magnifier on a deck card zooms it, deck unchanged");
+  click(ed.w, ed.$("#zoomOv .zx")); ok(!ed.$("#zoomOv"), "zoom closes");
   click(ed.w, ed.$("#exportBtn")); await wait(300);
   ok(ed.$("#exportText").value.includes("Legend:"), "export works");
   ok(ed.errors.length === 0, "no JS errors in editor " + ed.errors.join("|"));
@@ -122,15 +128,11 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(hub.$$(".pick").length === 2 && /cards owned/.test(hub.$(".pick.ready").textContent), "hub shows 2 game boxes with stats");
   ok(!/League/.test(hub.d.body.textContent), "no 'League' subtitle");
 
-  // 7. account: share + import
+  // 7. account: share
   const ac = await open("account.html", { fake: F });
   ok(ac.$("#uname").value === "Tester", "account shows the name");
   ac.$("#shareOn").checked = true; ac.$("#shareOn").dispatchEvent(new ac.w.Event("change")); await wait(100);
   const tok = F.db.profiles[0].share_token; ok(!!tok && ac.$("#shareUrl").value.includes("?share=" + tok), "sharing on gives a link");
-  const imp = { collection: { [rows[5].id]: [2, 1], bogus: [1, 0] }, max_overrides: {}, decks: [{ name: "Old deck", notes: "", legend: null, champion: null, battlefields: [], runes: {}, main: {}, side: {} }] };
-  Object.defineProperty(ac.$("#oldFile"), "files", { value: [{ text: async () => JSON.stringify(imp) }] });
-  click(ac.w, ac.$("#importOld")); await wait(200);
-  ok(/1 cards, 1 deck/.test(ac.$("#importMsg").textContent) && /bogus/.test(ac.$("#importMsg").textContent), "old data import reports counts + skipped ids");
 
   // 8. shared (read-only) view as an anonymous visitor
   const F2 = makeFake(rows); F2.db.profiles = F.db.profiles; F2.db.collection = F.db.collection; F2.db.decks = F.db.decks; F2.db.trading = F.db.trading; F2.db.session = null;
