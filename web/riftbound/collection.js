@@ -96,11 +96,83 @@ function refresh(el, c) {
 }
 function dropCard(el) { el.remove(); $("#summary").textContent = `${document.querySelectorAll("#grid .ccard").length} cards shown`; }
 
+// ---------- filters: tick several values in one = any of them; several filters = all of them ----------
+const OPG = RB.game === "onepiece";
+const word = s => String(s).trim().replace(/(^|[\s-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\bIv\b/, "IV");     // the data mixes "Fury" and "fury"
+const cost = c => c.energy == null ? [] : [c.energy >= 10 ? "10+" : String(c.energy)];
+const OP_RARITY = { C: "Common", UC: "Uncommon", R: "Rare", SR: "Super Rare", SEC: "Secret Rare", L: "Leader", "SP CARD": "Special (SP)", TR: "Treasure Rare", P: "Promo" };
+const DOT = { Red: "#d9453a", Green: "#2fa36b", Blue: "#3a8dde", Purple: "#9b59d0", Black: "#5b6275", Yellow: "#e6c84a" };
+const FACETS = OPG ? [
+  { id: "colour", label: "Colour", get: c => c.domains.map(word), order: ["Red", "Green", "Blue", "Purple", "Black", "Yellow"], mark: v => `<span class="dot" style="background:${DOT[v] || "#888"}"></span>` },
+  { id: "rarity", label: "Rarity", get: c => c.rarity ? [c.rarity] : [], order: Object.keys(OP_RARITY), name: v => OP_RARITY[v] || v },
+  { id: "tags", label: "Type", get: c => c.tags.filter(t => t !== "?").map(word), search: "Search a crew or group…" },
+  { id: "kind", label: "Card", get: c => c.type ? [word(c.type)] : [], order: ["Leader", "Character", "Event", "Stage"] },
+  { id: "cost", label: "Cost", get: cost },
+] : [
+  { id: "colour", label: "Colour", get: c => c.domains.map(word), order: ["Fury", "Calm", "Mind", "Body", "Chaos", "Order", "Colorless"], mark: v => RB.icon(v) },
+  { id: "rarity", label: "Rarity", get: c => c.rarity ? [word(c.rarity)] : [], order: ["Common", "Uncommon", "Rare", "Epic", "Showcase", "Promo", "Rune"], mark: v => RB.icon(v) },
+  { id: "kind", label: "Type", get: c => [...(c.type ? [word(c.type)] : []), ...(c.is_champion ? ["Champion"] : [])], order: ["Unit", "Champion", "Spell", "Gear", "Legend", "Battlefield", "Rune"], name: v => v === "Champion" ? "Champion unit" : v, mark: v => RB.icon(v) },
+  { id: "cost", label: "Energy", get: cost },
+  { id: "tags", label: "Tags", get: c => c.tags.map(word), search: "Search a region, champion…" },
+];
+const picked = Object.fromEntries(FACETS.map(f => [f.id, new Set()]));
+const passes = c => FACETS.every(f => !picked[f.id].size || f.get(c).some(v => picked[f.id].has(v)));
+const nameOf = (f, v) => f.name ? f.name(v) : v;
+
+function facetLabels() {
+  for (const f of FACETS) {
+    const b = $(`#f-${f.id} .fbtn`), s = [...picked[f.id]];
+    b.classList.toggle("on", s.length > 0);
+    b.querySelector("span").textContent = !s.length ? f.label : s.length === 1 ? `${f.label}: ${nameOf(f, s[0])}` : `${f.label} (${s.length})`;
+  }
+  $("#fclear").hidden = !FACETS.some(f => picked[f.id].size);
+}
+async function drawFacets() {
+  const all = await RB.allCards();
+  $("#facets").innerHTML = FACETS.map(f => {
+    const rank = v => { const i = (f.order || []).indexOf(v); return i < 0 ? 99 : i; };
+    const vals = [...new Set(all.flatMap(f.get))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "en", { numeric: true }));
+    return `<div class="fdrop" id="f-${f.id}"><button class="fbtn" aria-haspopup="true" aria-expanded="false"><span>${f.label}</span><i class="caret">▾</i></button>
+      <div class="fpanel" hidden>${f.search ? `<input type="search" class="fsearch" placeholder="${f.search}">` : ""}<div class="flist">${vals.map(v =>
+        `<label><input type="checkbox" value="${esc(v)}">${f.mark ? f.mark(v) : ""}<span>${esc(nameOf(f, v))}</span></label>`).join("")}</div></div></div>`;
+  }).join("") + `<button id="fclear" hidden>✕ Clear filters</button>`;
+}
+const openFacet = d => document.querySelectorAll(".fdrop").forEach(x => { const on = x === d; x.querySelector(".fpanel").hidden = !on; x.querySelector(".fbtn").setAttribute("aria-expanded", on); });
+let facetTimer;
+$("#facets").addEventListener("change", e => {
+  if (e.target.type !== "checkbox") return;
+  const s = picked[e.target.closest(".fdrop").id.slice(2)];
+  if (e.target.checked) s.add(e.target.value); else s.delete(e.target.value);
+  facetLabels(); clearTimeout(facetTimer); facetTimer = setTimeout(loadCards, 120);
+});
+$("#facets").addEventListener("input", e => {          // search inside a long list
+  if (!e.target.classList.contains("fsearch")) return;
+  const q = e.target.value.trim().toLowerCase();
+  e.target.closest(".fpanel").querySelectorAll("label").forEach(l => { l.hidden = !l.textContent.toLowerCase().includes(q); });
+});
+const phone = () => !!window.matchMedia && window.matchMedia("(max-width:600px)").matches;
+document.addEventListener("click", e => {              // phones: the list covers the page, so a tap outside only closes it (never presses a card button behind)
+  if (phone() && document.querySelector(".fpanel:not([hidden])") && !e.target.closest(".fdrop")) { e.preventDefault(); e.stopPropagation(); openFacet(null); }
+}, true);
+document.addEventListener("click", e => {
+  if (e.target.id === "fclear") {
+    FACETS.forEach(f => picked[f.id].clear()); document.querySelectorAll("#facets input[type=checkbox]").forEach(i => { i.checked = false; });
+    openFacet(null); facetLabels(); return loadCards();
+  }
+  const b = e.target.closest(".fbtn"), d = e.target.closest(".fdrop");
+  if (b) return openFacet(b.getAttribute("aria-expanded") === "true" ? null : d);
+  if (!d) openFacet(null);
+});
+document.addEventListener("keydown", e => {
+  const d = e.key === "Escape" && [...document.querySelectorAll(".fdrop")].find(x => !x.querySelector(".fpanel").hidden);
+  if (d) { openFacet(null); d.querySelector(".fbtn").focus(); }
+});
+
 async function loadCards() {
-  const cards = await RB.cards({ set_id: setId, status: $("#status").value, q: $("#q").value });
+  const cards = (await RB.cards({ set_id: setId, status: $("#status").value, q: $("#q").value })).filter(passes);
   shownById = Object.fromEntries(cards.map(x => [x.id, x]));
   $("#summary").textContent = `${cards.length} cards shown`;
-  $("#grid").innerHTML = cards.map(cardHtml).join("");
+  $("#grid").innerHTML = cards.map(cardHtml).join("") || `<div class="hint nocard">No card matches your search and filters${setId ? " in this set" : ""}.</div>`;
 }
 
 $("#grid").addEventListener("click", async e => {
@@ -146,4 +218,4 @@ RB.onSync = (st, n, err) => {
   b.textContent = st === "pending" ? `● ${n} card${n > 1 ? "s" : ""} to save…` : st === "saving" ? "Saving…" : st === "error" ? "⚠ Not saved (" + err + ") — retrying" : "✓ Saved";
   b.style.color = st === "error" ? "#e5533d" : "";
 };
-RB.ready.then(() => loadSets().then(loadCards)).catch(e => { $("#summary").textContent = "Error: " + e.message; });
+RB.ready.then(() => loadSets().then(drawFacets).then(loadCards)).catch(e => { $("#summary").textContent = "Error: " + e.message; });

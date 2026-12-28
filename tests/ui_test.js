@@ -81,6 +81,23 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const kws = [...tx.querySelectorAll(".kw")];
   ok(kws.map(k => k.className).join() === "kw k-green,kw k-pink,kw k-lime arrow,kw k-grey" && kws[0].querySelector(".r-energy") && kws[1].textContent === "Assault 2" && tx.querySelector("em").textContent === "(You may pay.)", "keywords: card colours, arrow, cost inside the badge");
 
+  // 3a2. filters
+  type(p.w, p.$("#q"), ""); await wait(300);
+  const tick = async (P, f, v, on = true) => { const i = P.$$(`#f-${f} input[type=checkbox]`).find(x => x.value === v); i.checked = on; i.dispatchEvent(new P.w.Event("change", { bubbles: true })); await wait(200); };
+  const up = s => s[0].toUpperCase() + s.slice(1), has = (r, d) => r.domains.map(up).includes(d), shown = P => P.$$("#grid .ccard").length;
+  const doms = [...new Set(rows.flatMap(r => r.domains.map(up)))], [d1x, d2x] = doms;
+  ok(p.$$("#f-colour input").length === doms.length && p.$("#fclear").hidden, "colour filter lists each colour once");
+  await tick(p, "colour", d1x); ok(shown(p) === rows.filter(r => has(r, d1x)).length && shown(p) < rows.length && /Colour: /.test(p.$("#f-colour .fbtn").textContent), "one colour");
+  await tick(p, "colour", d2x); ok(shown(p) === rows.filter(r => has(r, d1x) || has(r, d2x)).length && /\(2\)/.test(p.$("#f-colour .fbtn").textContent), "two colours = either");
+  const kind = p.$$("#f-kind input").find(i => rows.some(r => r.type === i.value && has(r, d1x))).value;
+  await tick(p, "kind", kind); ok(shown(p) === rows.filter(r => (has(r, d1x) || has(r, d2x)) && r.type === kind).length, "colour + type = both");
+  click(p.w, p.$("#fclear")); await wait(200); ok(shown(p) === rows.length && p.$("#fclear").hidden && !p.$$("#facets input:checked").length, "clear filters");
+  click(p.w, p.$("#f-rarity .fbtn")); ok(!p.$("#f-rarity .fpanel").hidden, "filter opens"); click(p.w, p.d.body); ok(p.$("#f-rarity .fpanel").hidden, "and closes when clicking elsewhere");
+
+  p.w.matchMedia = () => ({ matches: true });
+  const n0 = card().querySelector(".ctlnum b").textContent; click(p.w, p.$("#f-rarity .fbtn")); click(p.w, card().querySelector('[data-step="1"]'));
+  ok(p.$("#f-rarity .fpanel").hidden && card().querySelector(".ctlnum b").textContent === n0, "phone: tapping outside a filter only closes it"); delete p.w.matchMedia;
+
   // 3b. trading set
   type(p.w, p.$("#q"), ""); await wait(300);
   const plus = () => card().querySelector('[data-step="1"]'), listBar = k => p.$(`.setbar[data-id="${k}"]`), qty = k => (F.db[k].find(r => r.card_id === first) || {}).qty;
@@ -120,11 +137,16 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const from0 = F0.client.from; F0.client.from = t => { const q = from0(t); if (t === "trading" || t === "wants") q.run = () => ({ data: null, error: { message: "Could not find the table 'public.trading' in the schema cache" } }); return q; };
   const old = await open("riftbound/collection.html", { fake: F0 });
   ok(old.$$("#grid .ccard").length === rows.length, "collection still loads when trading.sql / wants.sql were not run");
-  const opRows = rows.map(r => ({ ...r, game: "onepiece" })), FO = makeFake(opRows); FO.db.session = F.db.session; FO.db.collection.push({ user_id: F.db.session.user.id, card_id: rows[0].id, normal: 2, foil: 0, max_override: null });
+  const opRows = rows.map((r, i) => ({ ...r, game: "onepiece", rarity: i % 2 ? "SR" : "C", tags: i === 0 ? ["Supernovas", "Straw Hat Crew"] : i < 4 ? ["Baroque Works"] : [] })), FO = makeFake(opRows); FO.db.session = F.db.session; FO.db.collection.push({ user_id: F.db.session.user.id, card_id: rows[0].id, normal: 2, foil: 0, max_override: null });
   const opg = await open("onepiece/collection.html", { fake: FO });
   const oc = opg.$(`.ccard[data-id="${rows[0].id}"]`); ok(!oc.querySelector('[data-mode="foil"]') && oc.querySelector(".ctlnum b").textContent === "2", "One Piece: one owned counter, no foil icon");
   pick("trade", opg, oc); click(opg.w, oc.querySelector('[data-step="1"]')); await wait(350);
   ok(/Trading \(1\)/.test(opg.$('#setSel option[value="trading"]').textContent), "One Piece: Trading in the set list");
+  await tick(opg, "tags", "Baroque Works"); ok(shown(opg) === 3, "One Piece: filter by crew");
+  await tick(opg, "tags", "Straw Hat Crew"); ok(shown(opg) === 4, "One Piece: two crews");
+  await tick(opg, "rarity", "SR"); ok(shown(opg) === 2 && /Super Rare/.test(opg.$("#f-rarity .fbtn").textContent), "One Piece: crew + rarity");
+  type(opg.w, opg.$("#f-tags .fsearch"), "straw"); ok(opg.$$("#f-tags label").filter(l => !l.hidden).length === 1, "One Piece: search inside the crew list");
+  click(opg.w, opg.$("#fclear")); await wait(200);
   type(opg.w, opg.$("#setSel"), "trading"); await wait(60);
   ok(opg.$$("#grid .ccard").length === 1 && opg.errors.length === 0, "One Piece: Trading set shows the card " + opg.errors.join("|"));
 
