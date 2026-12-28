@@ -1,7 +1,7 @@
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // To add a game later: add an entry here (status "ready") and give it its own pages in web/<id>/ and its own tables.
 const GAMES = [
-  { id: "riftbound", name: "Riftbound", emblem: "R", status: "ready", accent: "#3a8dde", url: "riftbound/collection.html", features: ["Webcam scanner", "Collection", "Deck editor"] },
+  { id: "riftbound", name: "Riftbound", emblem: "R", status: "ready", accent: "#3a8dde", url: "riftbound/collection.html", features: ["Collection", "Deck editor"] },
   { id: "onepiece", name: "One Piece", emblem: "OP", status: "ready", accent: "#e0463a", url: "onepiece/collection.html", features: ["Collection", "Deck editor"] },
 ];
 function draw(stats) {
