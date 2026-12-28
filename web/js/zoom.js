@@ -8,7 +8,7 @@
   // ---------- card text: Riftbound texts contain codes such as :rb_energy_1: or :rb_rune_fury: -> small icons ----------
   // pictures: web/img/icons/  (artist.svg is there too, not used yet)
   const FILES = { fury: "webp", calm: "webp", mind: "webp", body: "webp", chaos: "webp", order: "webp", rainbow: "svg", might: "svg", exhaust: "svg",
-    unit: "webp", spell: "webp", gear: "webp", champion: "webp", common: "webp", uncommon: "webp", rare: "webp", epic: "webp", showcase: "webp" };
+    unit: "webp", spell: "webp", gear: "webp", legend: "webp", battlefield: "webp", rune: "webp", champion: "webp", common: "webp", uncommon: "webp", rare: "webp", epic: "webp", showcase: "webp" };
   const cap = s => s[0].toUpperCase() + s.slice(1);
   // RB.icon("fury") -> <img>, or "" when there is no picture for it (One Piece, promo...).  With a label it has a meaning of its own; without, it only decorates the text next to it.
   RB.icon = function (name, label = "", cls = "") {

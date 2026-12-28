@@ -178,11 +178,11 @@ function render() {
   const l = byId[deck.legend], ch = byId[deck.champion];
   const bfs = deck.battlefields.map(i => byId[i]).filter(Boolean);
   $("#top").innerHTML = `
-    <div class="zone"><div class="zlabel">LEGEND</div>${l ? tile(l, { qty: 1, zone: "legend" }) : empty("Choisir une Legend", "pick-legend")}</div>
-    <div class="zone"><div class="zlabel">CHAMPION</div>${ch ? tile(ch, { qty: 1, zone: "champion" }) : empty("Chosen Champion", "pick-champ")}</div>
-    <div class="zone"><div class="zlabel">BATTLEFIELD <span>${bfs.length}/3</span></div><div class="row">
+    <div class="zone"><div class="zlabel"><i>${RB.icon("legend")}LEGEND</i></div>${l ? tile(l, { qty: 1, zone: "legend" }) : empty("Choisir une Legend", "pick-legend")}</div>
+    <div class="zone"><div class="zlabel"><i>${RB.icon("champion")}CHAMPION</i></div>${ch ? tile(ch, { qty: 1, zone: "champion" }) : empty("Chosen Champion", "pick-champ")}</div>
+    <div class="zone"><div class="zlabel"><i>${RB.icon("battlefield")}BATTLEFIELD</i> <span>${bfs.length}/3</span></div><div class="row">
       ${bfs.map(c => tile(c, { qty: 1, zone: "battlefield" })).join("")}${bfs.length < 3 ? empty("Battlefield", "pick-bf") : ""}</div></div>
-    <div class="zone runezone"><div class="zlabel">RUNE <span>${runeTotal()}/12</span></div><div class="runes">${runesPanel()}</div></div>`;
+    <div class="zone runezone"><div class="zlabel"><i>${RB.icon("rune")}RUNE</i> <span>${runeTotal()}/12</span></div><div class="runes">${runesPanel()}</div></div>`;
 
   const secs = { unit: [], spell: [], gear: [], other: [] };
   Object.entries(deck.main).forEach(([id, q]) => { const c = byId[id]; if (c) (secs[secs[c.kind] ? c.kind : "other"]).push([c, q]); });
@@ -190,7 +190,7 @@ function render() {
   const sec = (key, label, list, zone) => {
     list.sort(sortE); const n = list.reduce((a, [, q]) => a + q, 0);
     if (!n && key !== "side") return "";
-    return `<details class="sec" data-sec="${key}" ${openSec[key] ? "open" : ""}><summary>${label} <b>${n}${key === "side" ? "/10" : ""}</b></summary>
+    return `<details class="sec" data-sec="${key}" ${openSec[key] ? "open" : ""}><summary>${RB.icon(key)}${label} <b>${n}${key === "side" ? "/10" : ""}</b></summary>
       <div class="row wrap">${list.map(([c, q]) => tile(c, { qty: q, zone })).join("") || `<span class="hint">Vide : règle « Ajouter au » sur Sideboard pour le remplir.</span>`}</div></details>`;
   };
   const side = Object.entries(deck.side).map(([id, q]) => [byId[id], q]).filter(([c]) => c);

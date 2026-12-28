@@ -111,6 +111,9 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const plus = () => card().querySelector('[data-step="1"]'), listBar = k => p.$(`.setbar[data-id="${k}"]`), qty = k => (F.db[k].find(r => r.card_id === first) || {}).qty;
   step("normal", 1); step("normal", 1); await wait(350);       // now own 3 (2 normal + 1 foil)
   ok(/0 carte ·/.test(listBar("trading").textContent) && /0 carte ·/.test(listBar("wants").textContent), "Trading and Wants sets start empty");
+  { const s = (await p.w.RB.sets()).reduce((a, x) => ({ c: a.c + x.copies, t: a.t + x.target }), { c: 0, t: 0 });
+    ok(p.$('.setbar[data-id=""] .pct').textContent.replace(/\s/g, "") === String(Math.floor(1000 * s.c / s.t) / 10).replace(".", ",") + "%", "completion % on the sets"); }
+  ok(["Legend", "Battlefield", "Rune"].every(k => { const i = p.$(`#f-kind input[value="${k}"]`); return i && i.parentNode.querySelector("img.ric"); }), "legend / battlefield / rune icons in the filter");
   const other = p.$$("#grid .ccard").find(n => n.dataset.id !== first); pick("trade", p, other);
   ok(other.querySelector('[data-step="1"]').disabled && !card().querySelector(".t-trade").classList.contains("on"), "a card you don't own cannot be traded; icons are per card");
   step("trade", 1); step("trade", 1); await wait(350);

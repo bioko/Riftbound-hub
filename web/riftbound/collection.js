@@ -8,7 +8,10 @@ const ignBar = () => (sets.ignored || setId === "ignored") ? `<div class="setbar
 const LISTS = { trading: { title: "⇄ Échanges", verb: "à échanger" }, wants: { title: "♥ Souhaits", verb: "souhaité" } };      // extra sets: cards + copies
 const listText = k => { const n = sets[k], q = sets[k + "Copies"]; return `${n} carte${pl(n)} · ${q} exemplaire${pl(q)} ${LISTS[k].verb}${k === "wants" ? pl(q) : ""}`; };
 const listBars = () => Object.keys(LISTS).map(k => `<div class="setbar ${setId === k ? "on" : ""}" data-id="${k}"><b>${LISTS[k].title}</b><small>${listText(k)}</small></div>`).join("");
-const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" data-id="${id}"><b>${label}</b>
+// completion = copies owned out of the copies to own (what the bar shows); rounded down, so 100 % really means complete
+const pct = s => { const p = s.target ? 100 * s.copies / s.target : 0; return p > 0 && p < 0.1 ? "<0,1 %" : (Math.floor(p * 10 + 1e-9) / 10).toLocaleString("fr-FR") + " %"; };
+const pctTag = s => `<span class="pct${s.target && s.copies >= s.target ? " done" : ""}" title="Progression : ${s.copies} exemplaires sur ${s.target}">${pct(s).replace("<", "&lt;")}</span>`;
+const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" data-id="${id}"><b class="sbt"><span>${label}</span>${pctTag(s)}</b>
     <div class="bar"><i style="width:${s.target ? (100 * s.copies / s.target) : 0}%"></i></div>
     <small>${s.owned}/${s.cards} cartes · ${s.copies}/${s.target} exemplaires</small></div>`;
 
@@ -29,7 +32,7 @@ async function loadSets() {
   $("#setbars").innerHTML = `<div class="setpick"><select id="setSel" title="Choisir un set">${opt("", `Tous les sets (${all.owned}/${all.cards})`)}${Object.keys(LISTS).map(k => opt(k, `${LISTS[k].title} (${sets[k]})`)).join("")}${sets.ignored || setId === "ignored" ? opt("ignored", `🚫 Cartes ignorées (${sets.ignored})`) : ""}
     ${Object.keys(OP.GROUP_LABELS).filter(g => groups[g]).map(g => { const t = sum(groups[g]);
       return `<optgroup label="${OP.GROUP_LABELS[g]}">${opt("grp:" + g, `Tout ${OP.GROUP_LABELS[g]} — ${t.owned}/${t.cards}`)}${groups[g].map(s => opt(s.set_id, `${s.set_id} · ${esc(nice(s))} — ${s.owned}/${s.cards}`)).join("")}</optgroup>`; }).join("")}</select>
-    <div class="setbar on" style="min-width:260px"><b>${esc(title)}</b><div class="bar"><i style="width:${sel.target ? 100 * sel.copies / sel.target : 0}%"></i></div>
+    <div class="setbar on" style="min-width:260px"><b class="sbt"><span>${esc(title)}</span>${LISTS[setId] || setId === "ignored" ? "" : pctTag(sel)}</b><div class="bar"><i style="width:${sel.target ? 100 * sel.copies / sel.target : 0}%"></i></div>
     <small>${LISTS[setId] ? listText(setId) : setId === "ignored" ? `${sel.cards} carte${pl(sel.cards)} ignorée${pl(sel.cards)} · hors progression` : `${sel.owned}/${sel.cards} cartes · ${sel.copies}/${sel.target} exemplaires`}</small></div></div>`;
   $("#setSel").onchange = e => { setId = e.target.value; modeById = {}; loadSets(); loadCards(); };
 }

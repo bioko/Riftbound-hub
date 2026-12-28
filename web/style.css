@@ -228,6 +228,8 @@ body.readonly .ctlnum button{visibility:hidden}
 .ed-top .name-input{order:1;flex:1 0 100%;min-width:0;max-width:none}
 }
 
+.zlabel i{font-style:normal}
+.setbar .sbt{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.pct{color:var(--dim);font-size:.92em;white-space:nowrap}.pct.done{color:var(--green)}
 /* top bar */
 header.top{min-height:57px;gap:22px;padding:8px 18px}
 .top a{text-decoration:none}
@@ -264,7 +266,7 @@ header.top{flex-wrap:wrap;gap:6px 8px;padding:8px 10px}
 .ric{display:inline-block;height:1.35em;width:auto;margin:0 .1em;vertical-align:middle;position:relative;top:-.08em}
 .i-rainbow{transform:scale(1.45)}.i-chaos,.i-mind{filter:brightness(1.45)}
 .r-energy{width:1.45em;height:1.45em;border-radius:50%;text-align:center;background:#e8ecf4;color:#12161f;font-size:.93em;font-weight:800;line-height:1.45}
-.zchip .ric,.dom .ric,.rglabel .ric,.zsub .ric{margin:0 .35em 0 0}
+.zlabel .ric,.sec summary .ric,.dvh .ric,.zchip .ric,.dom .ric,.rglabel .ric,.zsub .ric{margin:0 .35em 0 0}
 .zst .ric{height:1.2em;margin-right:.25em}
 .ccard img.rar{display:inline-block;width:auto;height:12px;aspect-ratio:auto;border-radius:0;background:none;margin-left:2px;opacity:1;filter:none}
 /* keywords, like on the cards */

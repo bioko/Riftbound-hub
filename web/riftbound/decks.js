@@ -55,7 +55,7 @@ async function deckView(id) {
     <div class="zsub">${g.report.legal ? "✓ Deck légal" : "Deck non légal"} · ${op ? `Main ${g.report.counts.main}/50` : `Main ${g.report.counts.main}/40 · Runes ${g.report.counts.runes}/12`}${dk.notes ? "" : ""}</div>
     ${dk.notes ? `<p class="zflavor" style="white-space:pre-wrap">${esc(dk.notes)}</p>` : ""}
     <div class="dvbtns"><button id="dvCopy" class="primary">Copier la decklist</button></div>
-    ${shown.length ? shown.map(([label, l]) => `<h3 class="dvh">${esc(label)} <span>${n(l)}</span></h3><div class="dvgrid">${l.map(([c, q]) => `<div class="dvtile" data-id="${esc(c.id)}">
+    ${shown.length ? shown.map(([label, l]) => `<h3 class="dvh">${RB.icon(label.replace(/s$/, ""))}${esc(label)} <span>${n(l)}</span></h3><div class="dvgrid">${l.map(([c, q]) => `<div class="dvtile" data-id="${esc(c.id)}">
       <div class="imgwrap">${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}${q > 1 || label === "Runes" ? `<span class="qty">${q}</span>` : ""}</div><div class="tname">${esc(c.name)}</div></div>`).join("")}</div>`).join("") : `<p class="hint">Ce deck est vide.</p>`}</div>`;
   ov.addEventListener("click", async e => {
     if (e.target === ov || e.target.classList.contains("zx")) return ov.remove();
