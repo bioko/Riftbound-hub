@@ -132,7 +132,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   await wait(350);
   ok(F.db.wants.length === 1 && F.db.wants[0].card_id === w2.dataset.id && F.db.wants[0].qty === 4, "want 4 of a card you don't own (saved)");
   click(p.w, listBar("wants")); await wait(60);
-  ok(p.$$("#grid .ccard").length === 1 && /1 carte · 4 exemplaires cherchés/.test(listBar("wants").textContent), "Wants set shows it");
+  ok(p.$$("#grid .ccard").length === 1 && /1 carte · 4 exemplaires souhaités/.test(listBar("wants").textContent), "Wants set shows it");
   click(p.w, p.$('.setbar[data-id=""]')); await wait(60);
   const ign = p.$$("#grid .ccard")[5], ignId = ign.dataset.id; F.client.rpc = (r => (n, a) => n === "set_ignored" ? Promise.resolve({ data: null, error: null }) : r(n, a))(F.client.rpc);
   click(p.w, ign.querySelector("[data-ign] svg")); await wait(350);

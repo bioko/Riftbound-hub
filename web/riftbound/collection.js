@@ -5,7 +5,7 @@ const sum = list => list.reduce((a, s) => ({ cards: a.cards + s.cards, owned: a.
 const nice = s => String(s.label || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/^(BOOSTER PACK|EXTRA BOOSTER|PREMIUM BOOSTER|STARTER DECK EX|STARTER DECK|ULTRA DECK)\s*/i, "").replace(/\s*[\(\[][^)\]]*[\)\]]\s*$/, "").replace(/^-+|-+$/g, "").trim();
 const pl = n => n > 1 ? "s" : "";                    // French plural: 0 and 1 are singular
 const ignBar = () => (sets.ignored || setId === "ignored") ? `<div class="setbar ${setId === "ignored" ? "on" : ""}" data-id="ignored"><b>🚫 Ignorées</b><small>${sets.ignored} carte${pl(sets.ignored)} · hors progression</small></div>` : "";
-const LISTS = { trading: { title: "⇄ Échanges", verb: "à échanger" }, wants: { title: "♥ Souhait", verb: "cherché" } };      // extra sets: cards + copies
+const LISTS = { trading: { title: "⇄ Échanges", verb: "à échanger" }, wants: { title: "♥ Souhaits", verb: "souhaité" } };      // extra sets: cards + copies
 const listText = k => { const n = sets[k], q = sets[k + "Copies"]; return `${n} carte${pl(n)} · ${q} exemplaire${pl(q)} ${LISTS[k].verb}${k === "wants" ? pl(q) : ""}`; };
 const listBars = () => Object.keys(LISTS).map(k => `<div class="setbar ${setId === k ? "on" : ""}" data-id="${k}"><b>${LISTS[k].title}</b><small>${listText(k)}</small></div>`).join("");
 const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" data-id="${id}"><b>${label}</b>
@@ -57,7 +57,7 @@ const MODES = {
   normal: { label: "Exemplaires normaux", get: c => RB.game === "onepiece" ? c.total : c.normal },
   foil: { label: "Exemplaires foil", get: c => c.foil },
   trade: { label: "Exemplaires à échanger", get: c => c.trading },
-  want: { label: "Exemplaires recherchés", get: c => c.wanted },
+  want: { label: "Exemplaires souhaités", get: c => c.wanted },
 };
 const modes = () => RB.game === "onepiece" ? ["normal", "trade", "want"] : ["normal", "foil", "trade", "want"];     // One Piece cards are printed either foil or not: one counter
 const modeLabel = m => m === "normal" && RB.game === "onepiece" ? "Exemplaires possédés" : MODES[m].label;
