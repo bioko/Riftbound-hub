@@ -8,7 +8,7 @@
   const G = game => rules(game || RB.game);
   RB.setGame = g => { RB.game = g || "riftbound"; };
   let _ok; RB.ready = new Promise(r => { _ok = r; }); RB._ok = () => _ok();
-  const mem = { catalog: {}, own: null, decks: null };
+  const mem = { catalog: {}, own: null, decks: null, trade: null };
   const PAGE = 1000;                       // Supabase returns at most 1000 rows per request
 
   const must = ({ data, error }) => { if (error) throw new Error(error.message || String(error)); return data; };
@@ -49,7 +49,7 @@
     if (d.session) RB.user = d.user;
     return { session: d.session, needsConfirm: !d.session };
   };
-  RB.signOut = async () => { await RB.connect().auth.signOut(); RB.user = null; mem.own = mem.decks = null; };
+  RB.signOut = async () => { await RB.connect().auth.signOut(); RB.user = null; mem.own = mem.decks = mem.trade = null; };
 
   // ---------- catalogue ----------
   const CKEY = "rb_catalog_v2_", TTL = 15 * 60 * 1000;
@@ -79,6 +79,18 @@
     return mem.own;
   }
   const setOwn = (id, patch) => { const o = mem.own; if (o) o.set(id, { card_id: id, normal: 0, foil: 0, max_override: null, ignored: false, ...(o.get(id) || {}), ...patch }); };
+
+  // ---------- trading list (a Set of card ids) ----------
+  const noTrading = e => /could not find the (table|function)|does not exist/i.test(e.message);   // supabase/trading.sql not run yet
+  async function trade() {
+    if (mem.trade) return mem.trade;
+    let ids = [];
+    try {
+      if (RB.shared) ids = must(await RB.connect().rpc("shared_trading", { p_token: RB.shareToken })) || [];
+      else ids = (await fetchAll(() => RB.connect().from("trading").select("card_id").order("card_id"))).map(r => r.card_id);
+    } catch (e) { if (!noTrading(e)) throw e; }       // the rest of the collection still works without it
+    return (mem.trade = new Set(ids));
+  }
 
   // ---------- decks ----------
   const gameOf = r => r.game || "riftbound";
@@ -115,12 +127,13 @@
   async function context(game) {
     game = game || RB.game;
     const g = G(game);
-    const [cat, o, drows] = await Promise.all([RB.catalog(false, game), own(), deckRows(game)]);
+    const [cat, o, drows, tr] = await Promise.all([RB.catalog(false, game), own(), deckRows(game), trade()]);
     const base = imageBase(), usage = usageOf(drows, game);
     const cards = cat.filter(r => !isToken(r)).map(r => {
       const c = g.cardFrom(r, o.get(r.id), base), u = usage[r.id];
       c.extra = r.extra || {};
       c.ignored = !!(o.get(r.id) || {}).ignored;
+      c.trading = tr.has(r.id);
       c.used = u ? u.qty : 0; c.used_in = u ? u.decks : [];
       return c;
     });
@@ -135,8 +148,9 @@
   RB.filterCards = function (list, { set_id = "", status = "all", q = "" } = {}) {
     q = (q || "").trim().toLowerCase();
     const out = list.filter(c => {
-      if ((set_id === "ignored") !== !!c.ignored) return false;       // ignored cards only show in the 'Ignored' view
-      if (set_id && set_id !== "ignored" && (set_id.startsWith("grp:") ? !(root.RULES_OP && root.RULES_OP.groupOf(c.set_id) === set_id.slice(4)) : c.set_id !== set_id)) return false;
+      if (set_id === "trading") { if (!c.trading) return false; }      // the Trading view mixes all sets, ignored cards included
+      else if ((set_id === "ignored") !== !!c.ignored) return false;  // ignored cards only show in the 'Ignored' (or Trading) view
+      if (set_id && set_id !== "ignored" && set_id !== "trading" && (set_id.startsWith("grp:") ? !(root.RULES_OP && root.RULES_OP.groupOf(c.set_id) === set_id.slice(4)) : c.set_id !== set_id)) return false;
       if (q && !c.name.toLowerCase().includes(q) && !(c.number_text || "").toLowerCase().includes(q)) return false;
       switch (status) {
         case "owned": return c.total > 0;
@@ -157,14 +171,15 @@
 
   RB.sets = async function () {
     const agg = {};
-    let ign = 0;
+    let ign = 0, trading = 0;
     for (const c of (await context()).cards) {
+      if (c.trading) trading++;
       if (c.ignored) { ign++; continue; }
       const s = (agg[c.set_id] ||= { set_id: c.set_id, label: c.set_label, cards: 0, owned: 0, copies: 0, target: 0, foils: 0 });
       s.cards++; if (c.total > 0) s.owned++; s.copies += Math.min(c.total, c.max); s.target += c.max; s.foils += c.foil;
     }
     const g = G(), out = Object.values(agg).sort((a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)));
-    out.ignored = ign; return out;
+    out.ignored = ign; out.trading = trading; return out;
   };
   RB.stats = async function (game) {
     const { cards } = await context(game), rows = await deckRows(game);
@@ -252,6 +267,14 @@
     catch (e) { setOwn(id, { ignored: !v }); if (c) c.ignored = !v; throw e; }
     return c;
   };
+  RB.setTrading = async function (id, v) {
+    try { must(await RB.connect().rpc("set_trading", { p_card: id, p_trading: !!v })); }
+    catch (e) { throw noTrading(e) ? new Error("the Trading list is not installed yet: run supabase/trading.sql in the Supabase SQL Editor") : e; }
+    const t = await trade(); if (v) t.add(id); else t.delete(id);
+    const ctx = mem.lastCtx && mem.lastCtx[RB.game], c = ctx && ctx.byId[id];
+    if (c) c.trading = !!v;
+    return c || withUsage(id);
+  };
   RB.setMax = async function (id, v) {
     const n = parseInt(v, 10) || null;
     must(await RB.connect().rpc("set_max", { p_card: id, p_max: n }));
@@ -320,7 +343,7 @@
   RB.loadShared = async function (token) {
     const d = must(await RB.connect().rpc("shared_view", { p_token: token }));
     if (!d) return null;
-    RB.shared = d; RB.readOnly = true; mem.own = mem.decks = null;
+    RB.shared = d; RB.readOnly = true; RB.shareToken = token; mem.own = mem.decks = mem.trade = null;
     return d;
   };
   RB.importCollection = async obj => must(await RB.connect().rpc("import_collection", { p_items: obj }));
@@ -329,7 +352,7 @@
     for (const d of list) { const c = R.cleanDeck(d); await insertDeck(c.name, c.notes, c.content); n++; }   // old local decks are Riftbound decks
     return n;
   };
-  RB.reset = () => { mem.own = mem.decks = null; };
+  RB.reset = () => { mem.own = mem.decks = mem.trade = null; };
 
   root.RB = RB;
   if (typeof module !== "undefined" && module.exports) module.exports = RB;

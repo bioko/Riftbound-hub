@@ -16,6 +16,7 @@ grant usage on schema auth to anon, authenticated; grant usage on schema public 
 `);
 await db.exec(fs.readFileSync("../supabase/schema.sql", "utf8"));
 await db.exec(fs.readFileSync("../supabase/schema.sql", "utf8")); // idempotent
+for (let i = 0; i < 2; i++) await db.exec(fs.readFileSync("../supabase/trading.sql", "utf8"));
 await db.exec(`grant all on all tables in schema public to anon, authenticated;`);
 await db.exec(`insert into cards(id,name,set_id,set_label,max_copies) values ('c1','Alpha','OGN','Origins',6),('l1','Legend','OGN','Origins',2),('c2','Beta','OGN','Origins',6);`);
 await db.exec(`insert into auth.users(id,email,raw_user_meta_data) values ('${A}','alice@x.io','{"username":"Alice"}'),('${B}','bob@x.io','{}');`);
@@ -84,13 +85,23 @@ r = await as(B, `delete from decks where id=${did}`); r = await as(A, "select co
 r = await as(A, `update decks set name='Renamed' where id=${did}`); r = await as(A, "select name, updated_at >= created_at u from decks"); ok(r.rows[0].name === "Renamed" && r.rows[0].u, "alice edits own deck");
 r = await as(A, `insert into decks(name) values ('')`); ok(!!r.err, "empty deck name refused");
 
+// trading list
+await as(A, "select set_trading('c1', true)"); await as(A, "select set_trading('c1', true)"); await as(A, "select set_trading('c2', true)"); await as(A, "select set_trading('c2', false)");
+r = await as(A, "select card_id from trading"); ok(r.rows.length === 1 && r.rows[0].card_id === "c1", "trading: add (twice = once) and remove");
+r = await as(B, "select * from trading"); ok(r.rows.length === 0, "bob cannot see alice's trading list");
+r = await as(B, `insert into trading(user_id,card_id) values ('${A}','c2')`); ok(!!r.err, "direct INSERT into trading refused");
+r = await as(null, "select set_trading('c1', true)"); ok(!!r.err, "anon cannot call set_trading");
+r = await as(A, "select set_trading('nope', true)"); ok(!!r.err, "unknown card refused");
+
 // sharing
 r = await as(null, "select shared_view('00000000-0000-0000-0000-000000000000')"); ok(one(r) === null, "unknown token -> nothing");
 const tok = one(await as(A, "select set_sharing(true)")); ok(!!tok, "sharing on returns token");
 j = one(await as(null, `select shared_view('${tok}')`)); ok(j.username === "Alice" && j.collection.length === 3 && j.decks.length === 1, "anon with token sees alice's data read-only");
+j = one(await as(null, `select shared_trading('${tok}')`)); ok(j.length === 1 && j[0] === "c1", "share link shows the trading list");
 const tok2 = one(await as(A, "select set_sharing(true, true)")); ok(tok2 !== tok, "regenerate changes the link");
 ok(one(await as(null, `select shared_view('${tok}')`)) === null, "old link stops working");
 await as(A, "select set_sharing(false)"); ok(one(await as(null, `select shared_view('${tok2}')`)) === null, "sharing off disables link");
+ok(one(await as(null, `select shared_trading('${tok2}')`)).length === 0 && one(await as(null, "select shared_trading(null)")).length === 0, "sharing off hides the trading list");
 r = await as(B, `select share_token from profiles where id='${A}'`); ok(r.rows.length === 0, "bob cannot read alice's token");
 
 console.log(fails ? `\n${fails} FAILED` : "\nALL SQL TESTS PASSED");

@@ -4,7 +4,7 @@ const WEB = path.join(__dirname, "../web");
 const fixture = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const rows = fixture.cards.map(c => ({ id: c.id, name: c.name, set_id: c.set_id, set_label: c.set_label, number: c.number, number_text: c.number_text, type: c.type,
   rarity: c.rarity, orientation: c.orientation, max_copies: c.max, energy: c.energy, might: c.might, power: c.power, supertype: c.supertype,
-  domains: c.domains, tags: c.tags, alt_art: c.alt_art, overnumbered: c.overnumbered, signature: c.signature, image_path: "riftbound/" + c.id + ".jpg" }));
+  domains: c.domains, tags: c.tags, alt_art: c.alt_art, overnumbered: c.overnumbered, signature: c.signature, image_path: "riftbound/" + c.id + ".jpg", game: "riftbound" }));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("FAIL:", m); } else console.log("ok  :", m); };
@@ -19,6 +19,7 @@ async function open(page, { fake, search = "", configured = true, local = false 
   if (fake) w.RB_CONFIG._client = fake.client;
   const dir = path.dirname(file), order = [...html.matchAll(/<script[^>]*src="([^"]+)"[^>]*><\/script>/g)].map(m => m[1]);
   for (const src of order) { if (src.startsWith("http") || src.endsWith("config.js")) continue; w.eval(fs.readFileSync(src.startsWith("/web/") ? path.join(WEB, src.slice(5)) : path.join(dir, src), "utf8")); }
+  if (w.RB) w.RB.SYNC_DELAY = 5;           // +/- are saved after a pause: keep it short here
   await wait(80);
   return { w, d: w.document, errors, $: s => w.document.querySelector(s), $$: s => [...w.document.querySelectorAll(s)] };
 }
@@ -58,6 +59,30 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   type(p.w, p.$("#q"), rows[3].name.slice(0, 5)); await wait(300);
   ok(p.$$("#grid .ccard").length >= 1 && p.$$("#grid .ccard").length < rows.length, "name search filters");
   ok(p.errors.length === 0, "no JS errors on collection page " + p.errors.join("|"));
+
+  // 3b. trading set
+  type(p.w, p.$("#q"), ""); await wait(300);
+  const trBtn = () => card().querySelector("[data-trade]"), trBar = () => p.$('.setbar[data-id="trading"]');
+  ok(p.$$("#grid [data-trade]").length === rows.length && /0 cards/.test(trBar().textContent), "every card has a Trading button");
+  click(p.w, trBtn()); await wait(350);
+  ok(F.db.trading.length === 1 && F.db.trading[0].card_id === first && trBtn().classList.contains("on"), "Trading button adds the card (saved)");
+  ok(/1 card to trade/.test(trBar().textContent), "Trading set counts it");
+  click(p.w, trBar()); await wait(60);
+  ok(p.$$("#grid .ccard").length === 1 && !!card(), "Trading set shows only that card");
+  click(p.w, trBtn()); await wait(350);
+  ok(F.db.trading.length === 0 && !card(), "clicking again in the Trading set removes it");
+  click(p.w, p.$('.setbar[data-id=""]')); await wait(60);
+  click(p.w, trBtn()); await wait(350);
+  const F0 = makeFake(rows); F0.db.session = F.db.session; delete F0.db.trading;
+  const from0 = F0.client.from; F0.client.from = t => { const q = from0(t); if (t === "trading") q.run = () => ({ data: null, error: { message: "Could not find the table 'public.trading' in the schema cache" } }); return q; };
+  const old = await open("riftbound/collection.html", { fake: F0 });
+  ok(old.$$("#grid .ccard").length === rows.length, "collection still loads when trading.sql was not run");
+  const opRows = rows.map(r => ({ ...r, game: "onepiece" })), FO = makeFake(opRows); FO.db.session = F.db.session;
+  const opg = await open("onepiece/collection.html", { fake: FO });
+  click(opg.w, opg.$("#grid [data-trade]")); await wait(350);
+  ok(/Trading \(1\)/.test(opg.$('#setSel option[value="trading"]').textContent), "One Piece: Trading in the set list");
+  type(opg.w, opg.$("#setSel"), "trading"); await wait(60);
+  ok(opg.$$("#grid .ccard").length === 1 && opg.errors.length === 0, "One Piece: Trading set shows the card " + opg.errors.join("|"));
 
   // 4. decks: create -> editor -> add legend -> saved
   const d1 = await open("riftbound/decks.html", { fake: F });
@@ -108,10 +133,11 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(/1 cards, 1 deck/.test(ac.$("#importMsg").textContent) && /bogus/.test(ac.$("#importMsg").textContent), "old data import reports counts + skipped ids");
 
   // 8. shared (read-only) view as an anonymous visitor
-  const F2 = makeFake(rows); F2.db.profiles = F.db.profiles; F2.db.collection = F.db.collection; F2.db.decks = F.db.decks; F2.db.session = null;
+  const F2 = makeFake(rows); F2.db.profiles = F.db.profiles; F2.db.collection = F.db.collection; F2.db.decks = F.db.decks; F2.db.trading = F.db.trading; F2.db.session = null;
   const sh = await open("riftbound/collection.html", { fake: F2, search: "?share=" + tok });
   ok(!sh.$("#loginBox") && sh.d.body.classList.contains("readonly") && /read-only/.test(sh.$("#bootBanner").textContent), "share link opens read-only without login");
   ok(sh.$$("#grid .ccard").length === rows.length, "shared collection renders");
+  ok(sh.$$(".tradebtn.on").length === 1 && !sh.$("[data-trade]"), "shared view shows trading cards, without buttons");
   const before = JSON.stringify(F.db.collection);
   const b = sh.$('.ccard [data-d="n+"]'); if (b) click(sh.w, b); await wait(80);
   ok(JSON.stringify(F.db.collection) === before, "clicking + in read-only mode changes nothing");

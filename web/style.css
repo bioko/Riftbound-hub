@@ -183,3 +183,8 @@ header nav a#signOut{opacity:.7}
 :root{--logo-size:32px}
 header h1{display:flex;align-items:center;gap:10px}
 header h1 .logo{height:var(--logo-size);width:auto;display:block}
+
+/* trading set */
+.tradebtn{display:block;width:100%;margin-top:8px;padding:4px 8px;font-size:12px;text-align:center;color:var(--dim)}
+.tradebtn.on{background:#3a2a0e;border:1px solid var(--amber);border-radius:6px;color:#ffd9a0}
+.tradebtn:disabled{opacity:.5;cursor:default}
