@@ -69,6 +69,18 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(p.$$("#grid .ccard").length >= 1 && p.$$("#grid .ccard").length < rows.length, "name search filters");
   ok(p.errors.length === 0, "no JS errors on collection page " + p.errors.join("|"));
 
+  // 3a. icons in the card texts
+  const T = s => { const d = p.d.createElement("div"); d.innerHTML = p.w.RB.cardText(s); return d; };
+  let tx = T("[Accelerate] (You may pay :rb_energy_1::rb_rune_fury: as an additional cost to have me enter ready.)[Assault 4] (+4 :rb_might: while I'm an attacker.)");
+  ok(tx.querySelectorAll(".ric").length === 3 && !/rb_/.test(tx.textContent) && tx.querySelectorAll("p").length === 2, "card text: codes become icons, one line per ability");
+  tx = T(":rb_exhaust:: [Reaction] — [Add] :rb_rune_calm:."); ok(tx.querySelectorAll(".ric").length === 2 && /^: Reaction — Add/.test(tx.textContent), "card text: cost followed by a colon");
+  tx = T("[Legion][&gt;] Say &quot;hi&quot; <img src=x> :rb_new_thing:"); ok(tx.textContent === 'Legion Say "hi" <img src=x> New thing' && !tx.querySelector("img"), "card text: entities decoded safely, unknown code stays readable");
+
+  ok([...T(":rb_might: :rb_exhaust: :rb_rune_rainbow: :rb_rune_fury: :rb_rune_calm: :rb_rune_mind: :rb_rune_body: :rb_rune_chaos: :rb_rune_order:").querySelectorAll("img.ric")].filter(i => i.alt && fs.existsSync(path.join(WEB, "riftbound", i.getAttribute("src")))).length === 9, "every icon has its picture file");
+  tx = T("[Repeat] :rb_energy_2: (You may pay.)[Assault 2][Level 6][&gt;] Draw 1. [Newword]");
+  const kws = [...tx.querySelectorAll(".kw")];
+  ok(kws.map(k => k.className).join() === "kw k-green,kw k-pink,kw k-lime arrow,kw k-grey" && kws[0].querySelector(".r-energy") && kws[1].textContent === "Assault 2" && tx.querySelector("em").textContent === "(You may pay.)", "keywords: card colours, arrow, cost inside the badge");
+
   // 3b. trading set
   type(p.w, p.$("#q"), ""); await wait(300);
   const plus = () => card().querySelector('[data-step="1"]'), listBar = k => p.$(`.setbar[data-id="${k}"]`), qty = k => (F.db[k].find(r => r.card_id === first) || {}).qty;

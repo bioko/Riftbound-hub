@@ -135,7 +135,7 @@ function runesPanel() {
     const list = byDom[d]; let tiles = list.filter(c => deck.runes[c.id]);
     if (!tiles.length) tiles = [list.includes(byId[runePick[d]]) ? byId[runePick[d]] : bestOwned(list)];
     const inDeck = tiles.some(c => deck.runes[c.id]);
-    return `<div class="rgroup" style="--col:${DOMCOL[d] || "#888"}"><div class="rglabel">${esc(list[0].domains[0])}</div>
+    return `<div class="rgroup" style="--col:${DOMCOL[d] || "#888"}"><div class="rglabel">${RB.icon(d)}${esc(list[0].domains[0])}</div>
       <div class="rgtiles">${tiles.map(c => runeTile(c, list.length)).join("")}
       ${inDeck && list.length > tiles.length ? `<button class="addart" data-radd="${esc(d)}" title="Use a second art for this colour">＋ another art</button>` : ""}</div></div>`;
   }).join("");

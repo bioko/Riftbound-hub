@@ -9,7 +9,7 @@ async function load() {
       <div class="dinfo">
         <div class="dname">${esc(d.name)}</div>
         <div class="dmeta">${d.legend ? esc(d.legend.name) : "—"}</div>
-        <div class="dmeta">${d.domains.map(x => `<span class="dom">${esc(x)}</span>`).join("")}</div>
+        <div class="dmeta">${d.domains.map(x => `<span class="dom">${RB.icon(x)}${esc(x)}</span>`).join("")}</div>
         <div class="dmeta">${RB.game === "onepiece" ? `Main ${d.counts.main}/50` : `Main ${d.counts.main}/40 · Runes ${d.counts.runes}/12 · BF ${d.counts.battlefields}/3${d.counts.side ? ` · Side ${d.counts.side}` : ""}`}</div>
         <div class="dmeta">${d.legal ? `<span class="ok">✓ Legal</span>` : `<span class="bad">✕ ${d.issues} issue${d.issues > 1 ? "s" : ""}</span>`}
           ${d.missing ? `<span class="warn"> · missing ${d.missing} card${d.missing > 1 ? "s" : ""}</span>` : ""}</div>

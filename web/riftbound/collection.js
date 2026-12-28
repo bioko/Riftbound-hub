@@ -81,7 +81,7 @@ function cardHtml(c) {
     <div class="cimg"><div class="cpic">${c.image ? `<img loading="lazy" src="${c.image}" class="${c.orientation === "landscape" ? "land" : ""}">` : ""}</div>${controls(c)}</div>
     ${usedBadge(c)}
     <div class="cname" title="${c.name}">${c.name}</div>
-    <div class="cmeta"><span>${c.set_id} #${c.number_text}</span><span class="maxbtn" style="cursor:pointer" title="Change copy limit">${c.total}/${c.max} ✎</span></div></div>`;
+    <div class="cmeta"><span>${c.set_id} #${c.number_text} ${RB.icon(c.rarity, c.rarity, "rar")}</span><span class="maxbtn" style="cursor:pointer" title="Change copy limit">${c.total}/${c.max} ✎</span></div></div>`;
 }
 
 // redraw one card without touching its picture (no flicker), keeping the keyboard focus on the same button

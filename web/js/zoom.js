@@ -5,22 +5,56 @@
     red: "#d9453a", green: "#2fa36b", blue: "#3a8dde", purple: "#9b59d0", black: "#5b6275", yellow: "#e6c84a" };
   let list = [], idx = 0, ov = null;
 
+  // ---------- card text: Riftbound texts contain codes such as :rb_energy_1: or :rb_rune_fury: -> small icons ----------
+  // pictures: web/img/icons/  (artist.svg is there too, not used yet)
+  const FILES = { fury: "webp", calm: "webp", mind: "webp", body: "webp", chaos: "webp", order: "webp", rainbow: "svg", might: "svg", exhaust: "svg",
+    unit: "webp", spell: "webp", gear: "webp", champion: "webp", common: "webp", uncommon: "webp", rare: "webp", epic: "webp", showcase: "webp" };
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  // RB.icon("fury") -> <img>, or "" when there is no picture for it (One Piece, promo...).  With a label it has a meaning of its own; without, it only decorates the text next to it.
+  RB.icon = function (name, label = "", cls = "") {
+    name = String(name || "").toLowerCase();
+    if (RB.game === "onepiece" || !Object.hasOwn(FILES, name)) return "";
+    return `<img class="ric i-${name} ${cls}" src="${(document.body && document.body.dataset.root) || ""}img/icons/${name}.${FILES[name]}" alt="${esc(label)}"${label ? ` title="${esc(label)}"` : ""}>`;
+  };
+  function icon(code) {
+    let m = /^energy_(\d+)$/.exec(code); if (m) return `<span class="ric r-energy" role="img" aria-label="${m[1]} energy" title="${m[1]} energy">${m[1]}</span>`;
+    m = /^rune_([a-z]+)$/.exec(code);
+    const name = m ? m[1] : code, label = !m ? cap(code) : name === "rainbow" ? "Power of any domain" : cap(name) + " power";
+    return RB.icon(name, label) || `<span class="zchip dim">${cap(code.replace(/_/g, " "))}</span>`;       // a new code we have no icon for yet: at least readable
+  }
+  const unhtml = s => String(s ?? "").replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, "&");
   function text(s) { return esc(s).replace(/\n+/g, "<br>"); }
+  // keyword badges, coloured like on the printed cards (a new keyword we don't know yet is grey)
+  const KW = {};
+  Object.entries({ green: "accelerate action ambush deploy flow hidden legion quick-draw reaction repeat show_off", pink: "assault backline disarm shield tank",
+    lime: "deathknell deflect empowered ganking hunt level temporary" }).forEach(([c, l]) => l.split(" ").forEach(k => { KW[k.replace("_", " ")] = c; }));
+  const icons = s => s.replace(/:rb_([a-z0-9_]+?):/g, (_, c) => icon(c));
+  const line = s => icons(esc(s)
+    .replace(/\[([A-Za-z][A-Za-z -]*?)( \d+)?\](\s*▸)?/g, (_, k, n, arrow) => `<b class="kw k-${KW[k.toLowerCase()] || "grey"}${arrow ? " arrow" : ""}">${k}${n || ""}</b>`)
+    .replace(/(>(?:repeat|equip|flow|empower))<\/b>\s*((?::rb_(?:energy|rune)_[a-z0-9]+:)+)/gi, "$1 $2</b>")       // the cost is printed inside the badge
+    .replace(/\([^()]*\)/g, "<em>$&</em>"));                                                                    // reminder text
+  function rbText(s) {
+    s = unhtml(s).replace(/\[NO TEXT\]/gi, "")
+      .replace(/([.)]"?|\])(?=[A-Z])|([.)]"?)(?=\[(?!>)|:rb_)/g, "$1$2\n")                      // the line breaks between abilities are missing in the data
+      .replace(/\s*\[>>\]\s*/g, " ").replace(/\s*\[>\]\s*/g, " ▸ ");
+    return s.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${line(l)}</p>`).join("");
+  }
+  RB.cardText = rbText;
   function stat(label, v) { return v === null || v === undefined || v === "" ? "" : `<div class="zst"><b>${esc(v)}</b><span>${label}</span></div>`; }
 
   async function info(c) {
     const x = c.extra || {}, op = RB.game === "onepiece";
     let fresh = c; try { fresh = (await RB.card(c.id)) || c; } catch (e) {}
-    const chips = [c.type, c.supertype && c.supertype !== c.type ? c.supertype : ""].filter(Boolean).map(t => `<span class="zchip">${esc(t)}</span>`).join("")
-      + (c.domains || []).map(d => `<span class="zchip" style="border-color:${COL[String(d).toLowerCase()] || "#667"};color:${COL[String(d).toLowerCase()] || "inherit"}">${esc(d)}</span>`).join("")
+    const chips = [c.type, c.supertype && c.supertype !== c.type ? c.supertype : ""].filter(Boolean).map(t => `<span class="zchip">${RB.icon(t)}${esc(t)}</span>`).join("")
+      + (c.domains || []).map(d => `<span class="zchip" style="border-color:${COL[String(d).toLowerCase()] || "#667"};color:${COL[String(d).toLowerCase()] || "inherit"}">${RB.icon(d)}${esc(d)}</span>`).join("")
       + (c.tags || []).map(t => `<span class="zchip dim">${esc(t)}</span>`).join("");
     const stats = op ? stat("Cost", c.energy) + stat("Life", x.life) + stat("Power", c.power) + stat("Counter", x.counter) + stat("Attribute", x.attribute)
-      : stat("Energy", c.energy) + stat("Might", c.might) + stat("Power", c.power);
-    const body = op ? [x.effect && `<p>${text(x.effect)}</p>`, x.trigger && `<p><b>[Trigger]</b> ${text(x.trigger)}</p>`]
-      : [x.text && `<p>${text(x.text)}</p>`, x.flavor && `<p class="zflavor">${text(x.flavor)}</p>`];
+      : stat("Energy", c.energy) + stat(RB.icon("might") + "Might", c.might) + stat("Power", c.power);
+    const body = op ? [x.effect && `<p>${text(x.effect)}</p>`, x.trigger && `<p><b>[Trigger]</b> ${text(x.trigger.replace(/^\s*\[Trigger\]\s*/i, ""))}</p>`]
+      : [x.text && rbText(x.text), x.flavor && `<p class="zflavor">${text(unhtml(x.flavor))}</p>`];
     const own = op ? `Owned: <b>${fresh.total}</b> / ${fresh.max}` : `Owned: <b>${fresh.normal}</b> normal · <b>${fresh.foil}</b> foil (limit ${fresh.max})`;
     return `<h2>${esc(c.name)}</h2>
-      <div class="zsub">${esc(c.set_label || c.set_id)} · ${esc(c.set_id)} ${esc(c.number_text || "")}${c.rarity ? " · " + esc(c.rarity) : ""}${c.alt_art ? " · alternate art" : ""}</div>
+      <div class="zsub">${esc(c.set_label || c.set_id)} · ${esc(c.set_id)} ${esc(c.number_text || "")}${c.rarity ? " · " + RB.icon(c.rarity) + esc(c.rarity) : ""}${c.alt_art ? " · alternate art" : ""}</div>
       <div class="zchips">${chips}</div><div class="zstats">${stats}</div>${body.filter(Boolean).join("")}
       <div class="zown">${own}</div>`;
   }
