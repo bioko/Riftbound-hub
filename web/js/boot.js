@@ -19,7 +19,35 @@
     b.className = "banner " + cls; b.innerHTML = html;
   }
 
+  // ---------- top bar (website pages have an empty <header class="top" data-page="...">; the scanner page has its own) ----------
+  const GAMES = { riftbound: "Riftbound", onepiece: "One Piece" };
+  const top = $("header.top");
+  const share = shareTok && !LOCAL ? "?share=" + encodeURIComponent(shareTok) : "";
+  const gameUrl = (g, page) => esc(site(`${g}/${page}.html${share}`));
+  const menu = (id, label, items, title) => `<div class="menu" id="${id}"><button class="menubtn" aria-haspopup="true" aria-expanded="false" title="${title}">${label}<span class="caret">▾</span></button><div class="menulist" hidden>${items}</div></div>`;
+  function topBar() {
+    const page = top.dataset.page, game = document.body.dataset.game;
+    const link = (href, text, on) => `<a href="${href}"${on ? ' class="on" aria-current="page"' : ""}>${text}</a>`;
+    let mid = "";
+    if (game) mid = menu("gameMenu", esc(GAMES[game]), Object.keys(GAMES).map(g => link(gameUrl(g, page), esc(GAMES[g]), g === game)).join(""), "Change game")
+      + `<nav>${link(gameUrl(game, "collection"), "Collection", page === "collection")}${link(gameUrl(game, "decks"), "Decks", page === "decks")}</nav>`;
+    else if (page !== "home") mid = `<nav>${Object.keys(GAMES).map(g => link(gameUrl(g, "collection"), esc(GAMES[g]))).join("")}</nav>`;
+    top.innerHTML = `<a class="brand" href="${esc(site("index.html"))}" title="Home"><img class="logo" src="${esc(site("favicon.png"))}" alt="">Le coin des Copains</a>
+      ${mid ? `<div class="mid">${mid}</div>` : ""}<div class="user"></div>`;
+    const setOpen = (m, on) => { m.querySelector(".menulist").hidden = !on; m.querySelector(".menubtn").setAttribute("aria-expanded", on); };
+    document.addEventListener("click", e => {          // open / close the menus; a click anywhere else closes them
+      const b = e.target.closest(".menubtn"), mine = b && b.closest(".menu");
+      top.querySelectorAll(".menu").forEach(m => setOpen(m, m === mine && m.querySelector(".menulist").hidden));
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      top.querySelectorAll(".menu").forEach(m => { if (!m.querySelector(".menulist").hidden) { setOpen(m, false); m.querySelector(".menubtn").focus(); } });
+    });
+  }
+  const signOut = async e => { e.preventDefault(); try { await RB.flush(); } catch (x) {} await RB.signOut(); location.reload(); };
+
   function fixNav() {
+    if (top) return topBar();
     const nav = $("header nav"); if (!nav) return;
     nav.querySelectorAll("a[data-site]").forEach(a => {
       if (LOCAL && !CFG.SITE_URL) { a.style.display = "none"; return; }   // scanner without SITE_URL: no links to the website
@@ -30,12 +58,19 @@
   }
 
   async function userMenu() {
-    const nav = $("header nav"); if (!nav) return;
+    const nav = $("header nav"); if (!top && !nav) return;
     let name = (RB.user && RB.user.email) || "";
     try { const p = await RB.profile(); if (p && p.username) name = p.username; } catch (e) {}
+    if (top) {
+      const acc = esc(site("account.html"));
+      top.querySelector(".user").innerHTML = menu("userMenu", `<span class="avatar">${esc([...name][0] || "?").toUpperCase()}</span><span class="uname">${esc(name)}</span>`,
+        `<a href="${acc}">My account</a><a href="${acc}#share">Share links</a><button id="signOut">Sign out</button>`, "Your account");
+      $("#signOut").onclick = signOut;
+      return;
+    }
     const acct = LOCAL && !CFG.SITE_URL ? `<a href="#" style="pointer-events:none">👤 ${esc(name)}</a>` : `<a href="${site("account.html")}" title="Account and sharing">👤 ${esc(name)}</a>`;
     nav.insertAdjacentHTML("beforeend", acct + `<a href="#" id="signOut">Sign out</a>`);
-    $("#signOut").onclick = async e => { e.preventDefault(); try { await RB.flush(); } catch (x) {} await RB.signOut(); location.reload(); };
+    $("#signOut").onclick = signOut;
   }
 
   function showLogin(done) {

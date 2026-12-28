@@ -40,7 +40,12 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   click(p.w, p.$("#lgGo")); await wait(150);
   ok(!p.$("#loginBox"), "login box closes after sign-up");
   ok(p.$$("#grid .ccard").length === rows.length, `collection renders ${rows.length} cards`);
-  ok(/Tester/.test(p.$("header nav").textContent) && !!p.$("#signOut"), "user menu shows the name + sign out");
+  ok(/Tester/.test(p.$("#userMenu .menubtn").textContent) && !!p.$("#userMenu #signOut") && p.$("#userMenu .menulist").hidden, "user menu shows the name, closed at first");
+  click(p.w, p.$("#userMenu .uname")); ok(!p.$("#userMenu .menulist").hidden && /My account.*Share links.*Sign out/.test(p.$("#userMenu .menulist").textContent), "clicking the name opens account / share links / sign out");
+  click(p.w, p.$("#gameMenu .menubtn")); ok(p.$("#userMenu .menulist").hidden && !p.$("#gameMenu .menulist").hidden, "opening the game menu closes the other one");
+  click(p.w, p.d.body); ok(p.$("#gameMenu .menulist").hidden, "clicking elsewhere closes it");
+  ok(p.$(".brand").getAttribute("href") === "../index.html" && /Le coin des Copains/.test(p.$(".brand").textContent) && p.$("header nav a.on").textContent === "Collection" && !/Scan/.test(p.$("header").textContent), "logo goes home, Collection tab is active, no Scan");
+  ok(p.$$("#gameMenu a")[1].getAttribute("href") === "../onepiece/collection.html", "game menu switches to the other game");
   ok(F.db.calls.includes("select:cards") && F.db.calls.includes("select:collection"), "catalogue and collection loaded from supabase");
 
   // 3. collection +/- , max, filters, badge
@@ -172,6 +177,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(JSON.stringify(F.db.collection) === before, "clicking + in read-only mode changes nothing");
   const shd = await open("riftbound/decks.html", { fake: F2, search: "?share=" + tok });
   ok(shd.$$(".deckcard").length >= 1, "shared decks listed");
+  ok(shd.$$(".top .mid a").every(a => a.getAttribute("href").endsWith("?share=" + tok)) && !shd.$("#userMenu"), "shared view: links keep the share link, no user menu");
   const bad = await open("riftbound/collection.html", { fake: F2, search: "?share=nope" });
   ok(/not valid/.test(bad.$("#bootBanner").textContent), "bad token message");
   const noShare = await open("riftbound/editor.html", { fake: F2, search: "?id=1&share=" + tok });
