@@ -181,15 +181,16 @@ header nav a#signOut{opacity:.7}
 header h1{display:flex;align-items:center;gap:10px}
 header h1 .logo{height:var(--logo-size);width:auto;display:block}
 
-/* card controls: on the bottom of the picture */
-.cimg{position:relative;aspect-ratio:5/7;border-radius:6px;overflow:hidden;background:#0b0e14}
-.ctl{position:absolute;left:0;right:0;bottom:0;background:rgba(12,14,20,.9);color:#fff;--c:#fff}
+/* card controls: attached under the picture, so the card text stays readable */
+.cimg{border-radius:6px;overflow:hidden;background:#0b0e14}
+.cpic{aspect-ratio:5/7;display:flex;align-items:center}.cpic img{border-radius:0}
+.ctl{background:#0c0e14;color:#fff;--c:#fff}
 .ctl.m-foil{--c:#f5c542}.ctl.m-trade{--c:#ff9a4d}.ctl.m-want{--c:#ff6fb5}
-.ctl button{background:none;border:0;border-radius:0;padding:0;color:inherit}
-.ctlnum{display:flex;align-items:center;height:32px}
+.ctl button{touch-action:manipulation;background:none;border:0;border-radius:0;padding:0;color:inherit}
+.ctlnum{display:flex;align-items:center;height:28px}
 .ctlnum b{flex:1;text-align:center;font-size:17px;color:var(--c)}
 .ctlnum button{width:40px;height:100%;font-size:21px;line-height:1}
-.ctltabs{display:flex;height:32px;border-top:1px solid #ffffff1f}
+.ctltabs{display:flex;height:30px;border-top:1px solid #ffffff1f}
 .ctl .ctltabs button{flex:1 1 0;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;color:var(--t);opacity:.6;border-left:1px solid #ffffff14}
 .ctl .ctltabs button:first-child{border-left:0}
 .ctl .ctltabs button.has,.ctl .ctltabs button:hover{opacity:1}
@@ -202,3 +203,17 @@ header h1 .logo{height:var(--logo-size);width:auto;display:block}
 .ctl button:hover{background:#ffffff1c}.ctl button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .ctl .ctlnum button:disabled{opacity:.3;cursor:default;background:none}
 body.readonly .ctlnum button{visibility:hidden}
+
+/* collection on phones: 3 cards per row */
+@media(max-width:600px){
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 8px 30px}
+.ccard{padding:3px;border-radius:8px}
+.cname{font-size:11px;margin:4px 2px 1px}.cmeta{font-size:10px;margin:0 2px 2px;white-space:nowrap}
+.ctlnum{height:32px}.ctlnum button{width:36px}.ctlnum b{font-size:16px}
+.ctltabs{height:32px}.ctltabs svg{width:15px;height:15px}.ctltabs i{right:1px;font-size:9px}
+.usedbadge{top:5px;left:5px;padding:0 4px;font-size:9px}
+.setbars{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 8px 0}
+.setbar{padding:7px 8px;font-size:13px}.setbar small{font-size:11px}
+.filters{padding:10px 8px 4px;gap:6px}.filters select,.filters input[type=search]{flex:1 1 0;min-width:0}
+.filters .hint{margin-top:0}#summary{flex-basis:100%}
+}

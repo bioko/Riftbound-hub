@@ -42,7 +42,7 @@ function usedBadge(c) {
   return `<span class="usedbadge${short ? " short" : ""}" title="${tip.replace(/"/g, "&quot;")}${short ? `\nYou own ${c.total} but decks need ${c.used}` : ""}">▤ ${c.used} in ${c.used_in.length} deck${c.used_in.length > 1 ? "s" : ""}${short ? " ⚠" : ""}</span>`;
 }
 
-// ---------- controls on the card picture: one − n + counter; the icons choose what it counts ----------
+// ---------- controls under the card picture: one − n + counter; the icons choose what it counts ----------
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
   normal: svg('<path d="M12 3 21 8 12 13 3 8Z"/><path d="M3.5 12.2 12 17l8.500-4.800"/><path d="M3.500 16.200 12 21l8.500-4.800"/>'),
@@ -78,7 +78,7 @@ function cardHtml(c) {
   const op = RB.game === "onepiece";
   const cls = c.total === 0 ? "none" : !op && c.foil >= c.max ? "gold" : c.total >= c.max ? "full" : "";
   return `<div class="ccard ${cls}" data-id="${c.id}">
-    <div class="cimg">${c.image ? `<img loading="lazy" src="${c.image}" class="${c.orientation === "landscape" ? "land" : ""}">` : ""}${controls(c)}</div>
+    <div class="cimg"><div class="cpic">${c.image ? `<img loading="lazy" src="${c.image}" class="${c.orientation === "landscape" ? "land" : ""}">` : ""}</div>${controls(c)}</div>
     ${usedBadge(c)}
     <div class="cname" title="${c.name}">${c.name}</div>
     <div class="cmeta"><span>${c.set_id} #${c.number_text}</span><span class="maxbtn" style="cursor:pointer" title="Change copy limit">${c.total}/${c.max} ✎</span></div></div>`;
