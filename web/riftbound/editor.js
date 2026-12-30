@@ -5,15 +5,12 @@ const DOMCOL = { fury: "#e5533d", calm: "#3fae7a", mind: "#3a8dde", body: "#e893
 let deck, report, cards = [], byId = {}, groups = {}, owned = {};
 let addTo = "main", poolLimit = 100, saveTimer = null, saveSeq = 0, dirty = false;
 const openSec = { unit: true, spell: true, gear: true, other: true, side: true };
-const nm = c => c.name.toLowerCase();
+const nm = c => RULES.key(c);             // "the same card", any art or promo version
 
 // ---------- data helpers ----------
 const promo = c => /promo/i.test(c.set_label || "");
-const baseScore = c => (c.alt_art ? 1 : 0) + (c.overnumbered ? 2 : 0) + (promo(c) ? 4 : 0);
 const printingsOf = c => (groups[nm(c)] || [c]);
-function bestPrinting(list) {
-  return [...list].sort((a, b) => (b.total > 0) - (a.total > 0) || baseScore(a) - baseScore(b) || (a.number || 0) - (b.number || 0))[0];
-}
+const bestPrinting = RULES.bestPrinting;
 function initData(list) {
   cards = list.filter(c => c.kind !== "token"); byId = {}; groups = {}; owned = {};
   list.forEach(c => byId[c.id] = c);
@@ -23,7 +20,7 @@ function initData(list) {
 const identity = () => { const l = byId[deck.legend]; return l ? new Set(l.domains.map(d => d.toLowerCase())) : null; };
 const fits = c => { const id = identity(); return !id || c.domains.every(d => id.has(d.toLowerCase()) || d.toLowerCase() === "colorless"); };
 function copiesOf(name) {
-  const n = name.toLowerCase(); let t = 0;
+  const n = RULES.nameKey(name); let t = 0;
   const ch = byId[deck.champion]; if (ch && nm(ch) === n) t++;
   for (const z of ["main", "side"]) for (const [id, q] of Object.entries(deck[z])) if (byId[id] && nm(byId[id]) === n) t += q;
   return t;
@@ -68,8 +65,11 @@ function cycleVersion(zone, id) {
 function makeChampion(id) {
   const c = byId[id], l = byId[deck.legend];
   if (!l) return toast("Choisis d'abord une Legend");
+  if (!RULES.canBeChosen(c, l)) return toast(`${c.name} ne va pas avec ta Legend : il faut le même champion`);
   if (copiesOf(c.name) >= 3 && !(byId[deck.champion] && nm(byId[deck.champion]) === nm(c))) return toast("3 exemplaires maximum par nom de carte");
-  deck.champion = id; changed();
+  deck.champion = id;
+  if ($("#ptype").value === "chosen") $("#ptype").value = "";      // chosen: back to the normal list
+  changed();
 }
 function moveOne(zone, id) {
   const to = zone === "main" ? "side" : "main", c = byId[id];
@@ -95,7 +95,7 @@ function tile(c, { qty = 0, zone, extra = "" } = {}) {
   const side = [];
   if (["main", "side", "rune"].includes(zone)) side.push(`<button data-act="add" title="En ajouter un">+</button>`);
   if (zone === "main" || zone === "side") side.push(`<button data-act="mv" title="En déplacer un vers le ${zone === "main" ? "sideboard" : "main deck"}">⇄</button>`);
-  if (zone === "main" && c.is_champion) side.push(`<button data-act="champ" title="Choisir comme Chosen Champion">★</button>`);
+  if (zone === "main" && RULES.canBeChosen(c, byId[deck.legend])) side.push(`<button data-act="champ" title="Choisir comme Chosen Champion">★</button>`);
   if (printingsOf(c).length > 1) side.push(`<button data-act="ver" title="Changer de version / d'art">⟳</button>`);
   return `<div class="tile ${c.orientation === "landscape" ? "land" : ""}" data-id="${esc(c.id)}" data-zone="${zone}">
     <div class="imgwrap">${RB_BANS.badge(RB.game, c)}<button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
@@ -238,7 +238,7 @@ function renderPool() {
     return pool.length ? bestPrinting(pool) : null;
   }).filter(Boolean).filter(c => {
     if (q && !c.name.toLowerCase().includes(q)) return false;
-    if (type === "champion" ? !c.is_champion : type && c.kind !== type) return false;
+    if (type === "chosen" ? !RULES.canBeChosen(c, byId[deck.legend]) : type === "champion" ? !c.is_champion : type && c.kind !== type) return false;
     if (dom && !c.domains.includes(dom)) return false;
     if (fit && !fits(c)) return false;
     if (ownedOnly && !(owned[nm(c)] > 0)) return false;
@@ -253,7 +253,7 @@ function renderPool() {
     return `<div class="tile ${c.orientation === "landscape" ? "land" : ""} ${inDeck >= 3 && c.kind !== "rune" ? "maxed" : ""}" data-id="${esc(c.id)}" data-zone="pool" title="${esc(c.name)}">
       <div class="imgwrap">${RB_BANS.badge(RB.game, c)}<button class="zoombtn" data-zoom title="Agrandir">🔍</button>${c.image ? `<img loading="lazy" src="${c.image}">` : `<div class="noimg">${esc(c.name)}</div>`}
       ${cost != null ? `<span class="cost">${cost}</span>` : ""}${inDeck ? `<span class="qty">${inDeck}</span>` : ""}<span class="own${own ? "" : " none"}">j'ai ${own}</span>
-      ${c.is_champion ? `<div class="abtns" style="opacity:1"><button data-act="champ" title="Choisir comme Chosen Champion">★</button></div>` : ""}</div>
+      ${RULES.canBeChosen(c, byId[deck.legend]) ? `<div class="abtns" style="opacity:1"><button data-act="champ" title="Choisir comme Chosen Champion">★</button></div>` : ""}</div>
       <div class="tname">${esc(c.name)}</div><div class="tcode">${esc(code(c))}</div></div>`;
   }).join("") || emptyPool({ q, type, dom, set, fit, ownedOnly });
   $("#moreBtn").classList.toggle("hidden", list.length <= poolLimit);
@@ -280,13 +280,16 @@ document.addEventListener("click", e => {
   if (ra) return openRunePicker(ra.dataset.radd, null);
   const pick = e.target.closest("[data-act^=pick]");
   if (pick) {
-    $("#ptype").value = { "pick-legend": "legend", "pick-champ": "champion", "pick-bf": "battlefield" }[pick.dataset.act];
-    $("#fit").checked = pick.dataset.act !== "pick-legend"; poolLimit = 100; renderPool();
+    let act = pick.dataset.act;
+    if (act === "pick-champ" && !byId[deck.legend]) { act = "pick-legend"; toast("Choisis d'abord ta Legend : elle décide du champion"); }
+    $("#ptype").value = { "pick-legend": "legend", "pick-champ": "chosen", "pick-bf": "battlefield" }[act];
+    if (act === "pick-champ") { $("#q").value = ""; $("#pdom").value = ""; $("#pset").value = ""; $("#ownedOnly").checked = false; }     // show all of them
+    $("#fit").checked = act !== "pick-legend"; poolLimit = 100; renderPool();
     return $("#pool").scrollIntoView({ block: "nearest" });
   }
   const t = e.target.closest(".tile"); if (!t || !t.dataset.id) return;
   const id = t.dataset.id, zone = t.dataset.zone, act = e.target.dataset.act;
-  if (zone === "pool") return act === "champ" ? makeChampion(id) : addCard(byId[id]);
+  if (zone === "pool") return act === "champ" || $("#ptype").value === "chosen" ? makeChampion(id) : addCard(byId[id]);
   if (act === "rm") removeOne(zone, id);
   else if (act === "add") addCard(byId[id], zone === "side" ? "side" : "main");
   else if (act === "mv") moveOne(zone, id);

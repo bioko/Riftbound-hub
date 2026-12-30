@@ -4,7 +4,17 @@
     "shurima", "ixtal", "void", "bandle city", "the void"]);
   const SET_ORDER = ["OGN", "OGS", "SFD", "UNL", "VEN", "RAD", "LGC"];
   const norm = s => (s || "").trim().toLowerCase();
+  // "the same card", whatever the printing: "Jinx - Rebel", "Jinx, Rebel (Alternate Art)" and "Jinx, Rebel (Metal)" share one key
+  const bareName = s => String(s || "").replace(/\s*\([^()]*\)\s*$/, "").trim();
+  const keys = new Map();
+  const nameKey = s => {
+    let k = keys.get(s);
+    if (k === undefined) { const b = bareName(s); k = b.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "") || norm(b); keys.set(s, k); }
+    return k;
+  };
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+
+  const key = c => nameKey(c.name);
 
   function kindOf(type, supertype) {
     const t = (type || "").toLowerCase(), st = (supertype || "").toLowerCase();
@@ -33,6 +43,14 @@
     return m[1].replace(/^(sp|r)/i, p => p.toUpperCase());
   }
 
+  // Champion units: some sets (RAD) do not say so in the data, but the name of a champion unit always starts with one of its tags
+  // ("Mordekaiser, Dominating" is tagged mordekaiser), and no other unit does.
+  function isChampion(r) {
+    if (((r.supertype || "") + " " + (r.type || "")).toLowerCase().includes("champion")) return true;
+    const m = /^(.+?)(?:,| -) /.exec(bareName(r.name));
+    return !!m && (r.tags || []).some(t => t.toLowerCase() === m[1].toLowerCase());
+  }
+
   // catalogue row (+ the user's collection row, optional) -> the card object the pages use
   function cardFrom(r, own, imageBase) {
     own = own || {};
@@ -41,9 +59,9 @@
     return {
       id: r.id, name: r.name, set_id: r.set_id, set_label: r.set_label, number: /^\d/.test(number_text) ? parseInt(number_text, 10) : r.number, number_text,
       type: r.type, rarity: r.rarity, orientation: r.orientation, kind, supertype: r.supertype || "",
-      is_champion: kind === "unit" && ((r.supertype || "") + " " + (r.type || "")).toLowerCase().includes("champion"),
-      energy: r.energy, might: r.might, power: r.power, domains: r.domains || [], tags: r.tags || [],
-      alt_art: !!r.alt_art, overnumbered: !!r.overnumbered, signature: !!r.signature,
+      is_champion: kind === "unit" && isChampion(r),
+      energy: r.energy, might: r.might, power: r.power, domains: (r.domains || []).map(d => d.charAt(0).toUpperCase() + d.slice(1)), tags: r.tags || [],
+      alt_art: !!r.alt_art, overnumbered: !!r.overnumbered, signature: /signature/i.test(r.supertype || ""),      // Signature cards (max 3 per deck), not autographed printings
       max, normal, foil, total, state: total >= max ? "full" : "need",
       image: r.image_path && imageBase ? imageBase + r.image_path : null,
     };
@@ -64,12 +82,15 @@
 
   const championTags = legend => {
     const s = new Set();
-    if (legend) for (const t of legend.tags) if (!REGIONS.has(t.toLowerCase())) s.add(t.toLowerCase());
+    if (legend) for (const t of legend.tags) if (!REGIONS.has(t.toLowerCase()) && t.toLowerCase() !== "yordle") s.add(t.toLowerCase());
     return s;
   };
   const hasAny = (list, set) => list.some(t => set.has(t.toLowerCase()));
 
-  // byId: id -> card; owned: lower-case name -> copies owned (all printings)
+  // can this unit be the Chosen Champion of this Legend? (same champion; any champion unit while there is no Legend)
+  const canBeChosen = (c, legend) => { const t = championTags(legend); return c.is_champion && (!t.size || hasAny(c.tags, t)); };
+
+  // byId: id -> card; owned: nameKey -> copies owned (all printings)
   function validate(deck, byId, owned) {
     const checks = [];
     const add = (ok, text, level = "error") => checks.push({ ok: !!ok, level, text });
@@ -94,7 +115,7 @@
     const names = new Map();
     const entries = [...Object.entries(main), ...Object.entries(side), ...(champ ? [[champ.id, 1]] : [])];
     for (const [cid, q] of entries) {
-      const n = norm(byId[cid].name), cur = names.get(n) || [byId[cid].name, 0];
+      const n = key(byId[cid]), cur = names.get(n) || [bareName(byId[cid].name), 0];
       names.set(n, [cur[0], cur[1] + q]);
     }
     const over = [...names.values()].filter(([, q]) => q > 3).map(([n, q]) => `${q}× ${n}`);
@@ -113,7 +134,7 @@
       add(!off.length, !off.length ? "Les runes respectent les domaines de ta Legend" : "Runes hors des domaines de ta Legend : " + [...new Set(off)].sort().join(", "));
     }
 
-    const bfNames = bfs.map(b => norm(byId[b].name));
+    const bfNames = bfs.map(b => key(byId[b]));
     add(bfs.length === 3 && new Set(bfNames).size === 3,
       `Battlefields : ${bfs.length}/3` + (new Set(bfNames).size === bfNames.length ? "" : " (les noms doivent être différents)"));
 
@@ -130,7 +151,7 @@
     if (ban) ban.lines.forEach(([ok, text]) => add(ok, text));
 
     const need = new Map();
-    const bump = (card, q) => { const n = norm(card.name); need.set(n, [card.name, (need.has(n) ? need.get(n)[1] : 0) + q]); };
+    const bump = (card, q) => { const n = key(card); need.set(n, [bareName(card.name), (need.has(n) ? need.get(n)[1] : 0) + q]); };
     for (const [cid, q] of [...Object.entries(main), ...Object.entries(side)]) bump(byId[cid], q);
     for (const card of [...(champ ? [champ] : []), ...(legend ? [legend] : []), ...bfs.map(b => byId[b])]) bump(card, 1);
     const missing = [];
@@ -153,22 +174,23 @@
   function exportText(deck, byId) {
     const lines = m => {
       const agg = new Map();
-      for (const [cid, q] of Object.entries(m || {})) if (byId[cid]) agg.set(byId[cid].name, (agg.get(byId[cid].name) || 0) + q);
-      return [...agg].map(([n, q]) => `${q} ${n}`);
+      for (const [cid, q] of Object.entries(m || {})) if (byId[cid]) { const k = key(byId[cid]), a = agg.get(k) || [bareName(byId[cid].name), 0]; a[1] += q; agg.set(k, a); }
+      return [...agg.values()].map(([n, q]) => `${q} ${n}`);
     };
     let out = [];
-    if (byId[deck.legend]) out.push("Legend:", "1 " + byId[deck.legend].name, "");
-    if (byId[deck.champion]) out.push("Champion:", "1 " + byId[deck.champion].name, "");
+    if (byId[deck.legend]) out.push("Legend:", "1 " + bareName(byId[deck.legend].name), "");
+    if (byId[deck.champion]) out.push("Champion:", "1 " + bareName(byId[deck.champion].name), "");
     out.push("MainDeck:", ...lines(deck.main), "");
-    out.push("Battlefields:", ...(deck.battlefields || []).filter(b => byId[b]).map(b => `1 ${byId[b].name}`), "");
+    out.push("Battlefields:", ...(deck.battlefields || []).filter(b => byId[b]).map(b => `1 ${bareName(byId[b].name)}`), "");
     out.push("Runes:", ...lines(deck.runes), "");
     if (Object.keys(deck.side || {}).length) out.push("Sideboard:", ...lines(deck.side));
     return out.join("\n").trim() + "\n";
   }
 
   function importText(text, byId) {
-    const groups = new Map();
-    for (const c of Object.values(byId)) if (c.kind !== "token") { const n = norm(c.name); if (!groups.has(n)) groups.set(n, []); groups.get(n).push(c); }
+    const groups = new Map(), exact = new Map();        // exact: "Jinx - Rebel (Alternate Art)" written in full asks for that art
+    const put = (m, k, c) => { if (!m.has(k)) m.set(k, []); m.get(k).push(c); };
+    for (const c of Object.values(byId)) if (c.kind !== "token") { put(groups, key(c), c); if (bareName(c.name) !== c.name) put(exact, norm(c.name), c); }
     const deck = { name: "Imported deck", notes: "", legend: null, champion: null, battlefields: [], runes: {}, main: {}, side: {} };
     const unknown = [];
     let zone = null;
@@ -180,7 +202,7 @@
       if (line.endsWith(":") && heads[norm(line.slice(0, -1))]) { zone = heads[norm(line.slice(0, -1))]; continue; }
       const m = line.match(/^(\d+)\s*x?\s+(.+?)\s*$/i);
       if (!m) { unknown.push(line); continue; }
-      const qty = parseInt(m[1], 10), printings = groups.get(norm(m[2]));
+      const qty = parseInt(m[1], 10), printings = exact.get(norm(m[2])) || groups.get(nameKey(m[2]));
       if (!printings) { unknown.push(line); continue; }
       const c = bestPrinting(printings);
       let z = zone;
@@ -221,9 +243,8 @@
     for (const m of [d.main, d.side]) for (const [cid, q] of Object.entries(m || {})) out.push([cid, q]);
     return out;
   };
-  const key = c => norm(c.name);      // "the same card" for ownership checks: same name, any printing
 
-  const api = { deckFromRow, deckCards, key, REGIONS, SET_ORDER, norm, kindOf, setSortKey, cmpKeys, cardFrom, bestPrinting, validate, summary, exportText, importText, cleanDeck };
+  const api = { deckFromRow, deckCards, key, nameKey, bareName, canBeChosen, REGIONS, SET_ORDER, norm, kindOf, setSortKey, cmpKeys, cardFrom, bestPrinting, validate, summary, exportText, importText, cleanDeck };
   root.RULES = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

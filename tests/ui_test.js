@@ -14,6 +14,7 @@ async function open(page, { fake, search = "", configured = true, local = false 
   const dom = new JSDOM(html.replace(/<script[^>]*src=[^>]*><\/script>/g, ""), { url: "http://localhost/" + (page.startsWith("scanner:") ? "" : page) + search, runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window; const errors = [];
   w.addEventListener("error", e => errors.push(e.message)); w.confirm = () => true; w.prompt = () => "3"; w.alert = m => errors.push("alert:" + m);
+  w.Element.prototype.scrollIntoView = () => {};      // not in jsdom
   w.RB_LOCAL = local; w.fetch = async () => ({ ok: true, json: async () => ({ index: true, cards: 1 }) });
   w.eval(`window.RB_CONFIG = ${JSON.stringify(configured ? { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "k", SCANNER_URL: "http://127.0.0.1:8000" } : { SUPABASE_URL: "YOUR-PROJECT-URL", SUPABASE_ANON_KEY: "YOUR-ANON-PUBLIC-KEY" })};`);
   if (fake) w.RB_CONFIG._client = fake.client;
@@ -246,6 +247,24 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const oe = await open("onepiece/editor.html", { fake: FP, search: "?id=fine" }); type(oe.w, oe.$("#deckName"), "Fine 2"); await wait(800);
   ok(FP.db.decks.find(d => d.id === "fine").content.active === false && FP.db.decks.find(d => d.id === "fine").name === "Fine 2", "One Piece: editing keeps it inactive");
   ok(!al.errors.length && !ae.errors.length && !oe.errors.length, "no JS errors with active decks " + al.errors.concat(ae.errors, oe.errors).join("|"));
+
+  // 5d. Chosen Champion box: only the champion units of the Legend, one tile per card whatever the art
+  const rc = (id, name, type, tags, x = {}) => ({ ...rows[0], id, name, type, tags, supertype: "", domains: ["fury"], set_id: "RAD", set_label: "Radiance", number: 1, number_text: "1", alt_art: false, overnumbered: false, signature: false, ...x });
+  const FC = makeFake([rc("rad-143", "Mordekaiser, Iron Revenant", "Legend", ["mordekaiser"]), rc("rad-020", "Mordekaiser, Twice Slain", "Unit", ["mordekaiser", "noxus"]), rc("rad-020a", "Mordekaiser, Twice Slain (Alternate Art)", "Unit", ["mordekaiser", "noxus"], { alt_art: true }),
+    rc("rad-137", "Mordekaiser, Dominating", "Unit", ["mordekaiser", "noxus"]), rc("rad-015", "Akali, Brash", "Unit", ["ionia", "akali"]), rc("rad-001", "Amateur Demolitionist", "Unit", ["zaun"])]); FC.db.session = F.db.session;
+  FC.db.collection.push({ user_id: F.db.session.user.id, card_id: "rad-020a", normal: 1, foil: 0, max_override: null });
+  FC.db.decks.push(dk("empty", "riftbound", {}), dk("mord", "riftbound", { legend: "rad-143", main: { "rad-020": 1 } }));
+  const ce = await open("riftbound/editor.html", { fake: FC, search: "?id=empty" });
+  click(ce.w, ce.$("[data-act=pick-champ]")); ok(ce.$("#ptype").value === "legend" && /Legend/.test(ce.$("#toast").textContent), "champion box without a Legend: choose the Legend first");
+  const cm = await open("riftbound/editor.html", { fake: FC, search: "?id=mord" }), poolIds = () => cm.$$("#pool .tile[data-id]").map(t => t.dataset.id).sort();
+  ok(poolIds().length === 5 && poolIds().includes("rad-020a") && !poolIds().includes("rad-020"), "pool: one tile per card, showing the art you own");
+  ok(!cm.$('#pool [data-id="rad-015"] [data-act=champ]') && !!cm.$('#pool [data-id="rad-137"] [data-act=champ]'), "★ only on the champions of the Legend");
+  click(cm.w, cm.$("[data-act=pick-champ]")); ok(cm.$("#ptype").value === "chosen" && poolIds().join() === "rad-020a,rad-137", "champion box: only Mordekaiser units " + poolIds());
+  click(cm.w, cm.$('#pool [data-id="rad-137"]')); await wait(800);
+  ok(FC.db.decks[1].content.champion === "rad-137" && !FC.db.decks[1].content.main["rad-137"] && cm.$("#ptype").value === "" && poolIds().length === 5, "a click chooses the champion, then the whole list is back");
+  ok(/Chosen Champion : Mordekaiser, Dominating/.test(cm.$("#validation .ok").parentNode.textContent + cm.$("#validation").textContent), "deck check accepts it");
+  const sub = [...cm.$("#validation").querySelectorAll(".missing div")].map(n => n.textContent).join("|"); ok(!/Twice Slain/.test(sub), "owning the alternate art is owning the card");
+  ok(!ce.errors.length && !cm.errors.length, "no JS errors in the champion box " + ce.errors.concat(cm.errors).join("|"));
 
   // 6. hub stats
   const hub = await open("index.html", { fake: F });
