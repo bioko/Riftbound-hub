@@ -57,4 +57,9 @@ log["online"] = ids; log["rows"].clear(); run("--new")
 ok(not log["rows"], "--new with nothing new sends nothing")
 log["rows"].clear(); run("--only", "DEMO-001,DEMO-L01")
 ok(sorted(x["id"] for x in log["rows"]) == ["DEMO-001", "DEMO-L01"], "--only sends just these cards")
+sys.path.insert(0, str(root)); os.environ["RIFT_DATA_DIR"] = str(tmp / "d")
+from app.sync import legend_name
+for name, tags, want in [("Rogue Assassin (Metal)", ["Akali"], "Akali, Rogue Assassin (Metal)"), ("Yordle, Kennen - Heart of the Tempest", ["Yordle", "Kennen"], "Kennen, Heart of the Tempest"),
+                         ("Jinx - Loose Cannon", ["Jinx"], "Jinx - Loose Cannon"), ("Ziggs, Hexplosives Expert", ["yordle", "ziggs"], "Ziggs, Hexplosives Expert"), ("Rek'sai - Void Burrower", ["Rek'Sai"], "Rek'sai - Void Burrower")]:
+    ok(legend_name(name, tags) == want, f"legend name: {want}")
 sys.exit(1 if fails else 0)

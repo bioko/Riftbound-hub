@@ -120,8 +120,20 @@ def normalise(raw):
 SET_FIX = {"pr-139a-166": ("GRFT", "Gift of the Rift (Promo)")}      # "ramen" Akali: only sold in the Gift of the Rift bundle
 
 
+def legend_name(name, tags):
+    """A Legend's name starts with its champion. Riftcodex forgets it on some ("Rogue Assassin" -> "Akali, Rogue Assassin")
+    or puts the species first ("Yordle, Kennen - Heart of the Tempest" -> "Kennen, Heart of the Tempest")."""
+    champ = [t for t in tags if t.lower() != "yordle"]
+    if len(champ) != 1 or name.lower().startswith(champ[0].lower()):
+        return name
+    rest = re.sub(rf"^yordle,\s*{re.escape(champ[0])}\s*(?:-|,)\s*", "", name, flags=re.I)
+    return f"{champ[0]}, {rest}"
+
+
 def upsert(conn, cards):
     for c in cards:
+        if c["type"] == "Legend":
+            c = {**c, "name": legend_name(c["name"], json.loads(c["tags"] or "[]"))}
         if c["id"] in SET_FIX:
             c = {**c, "set_id": SET_FIX[c["id"]][0], "set_label": SET_FIX[c["id"]][1]}
         conn.execute(
