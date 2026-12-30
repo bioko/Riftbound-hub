@@ -55,4 +55,6 @@ ids = [x["id"] for x in log["rows"]]; log["online"] = ids[2:]; log["rows"].clear
 ok(sorted(x["id"] for x in log["rows"]) == sorted(ids[:2]), "--new sends only the cards that are not online")
 log["online"] = ids; log["rows"].clear(); run("--new")
 ok(not log["rows"], "--new with nothing new sends nothing")
+log["rows"].clear(); run("--only", "DEMO-001,DEMO-L01")
+ok(sorted(x["id"] for x in log["rows"]) == ["DEMO-001", "DEMO-L01"], "--only sends just these cards")
 sys.exit(1 if fails else 0)

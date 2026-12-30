@@ -4,6 +4,7 @@ Run it after ./run.sh sync (new set released) or after adding custom images.  Ne
     SUPABASE_URL=https://xxxx.supabase.co
     SUPABASE_SERVICE_KEY=...   (the SECRET "service_role" key — never put it in the website or on GitHub)
 Options:  --new        only the cards that are not on the website yet (nothing already online is changed; tokens are skipped)
+          --only ID,ID  only these cards (to correct them)
           --no-images  only the card data      --force-images  upload every picture again
 """
 import argparse
@@ -22,6 +23,7 @@ from .config import DATA_DIR, ROOT, image_path, max_copies_for
 
 BUCKET, PREFIX = "cards", "riftbound"
 THUMB = 420            # longest side of the pictures the website downloads (the scanner keeps its own bigger copies)
+REVISED = {"rad-184": 2}   # pictures corrected after going online: a new address, because browsers keep the old one for a year
 DONE = DATA_DIR / "published.json"   # remembers which pictures are already online
 
 
@@ -65,7 +67,7 @@ def row_for(c, has_pic):
              "energy": c["energy"], "might": c["might"], "power": c["power"],
             "supertype": c["supertype"], "domains": j(c["domains"]), "tags": j(c["tags"]),
             "alt_art": bool(c["alt_art"]), "overnumbered": bool(c["overnumbered"]), "signature": bool(c["signature"]),
-            "clean_name": c["clean_name"], "extra": card_text(c), "image_path": f"{PREFIX}/{c['id']}.jpg" if has_pic else None}
+            "clean_name": c["clean_name"], "extra": card_text(c), "image_path": f"{PREFIX}/{c['id']}.jpg" + (f"?v={REVISED[c['id']]}" if c["id"] in REVISED else "") if has_pic else None}
 
 
 def online_ids(url, H):
@@ -82,7 +84,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-images", action="store_true")
     ap.add_argument("--force-images", action="store_true")
-    ap.add_argument("--new", action="store_true")
+    ap.add_argument("--new", action="store_true"); ap.add_argument("--only", default="")
     a = ap.parse_args(argv)
     url, key = load_env()
     # new-style secret keys (sb_secret_...) go in the apikey header only; the old service_role JWT also goes in Authorization
@@ -92,6 +94,11 @@ def main(argv=None):
         custom.import_images(conn)          # make sure dropped-in custom pictures are cards first
         cards = db.catalog(conn)
     print(f"{len(cards)} cards in the local catalogue")
+    if a.only:
+        ids = {x.strip() for x in a.only.split(",") if x.strip()}
+        cards = [c for c in cards if c["id"] in ids]
+        if len(cards) != len(ids):
+            sys.exit(f"Unknown card id: {', '.join(sorted(ids - {c['id'] for c in cards}))}")
     if a.new:
         online = online_ids(url, H)
         cards = [c for c in cards if c["id"] not in online and c["kind"] != "token" and not re.match(r"t\d", c["number_text"] or "", re.I)]

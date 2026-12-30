@@ -116,8 +116,14 @@ def normalise(raw):
     }
 
 
+# cards the sources file under another set (the id stays the same, so nobody's collection is touched)
+SET_FIX = {"pr-139a-166": ("GRFT", "Gift of the Rift (Promo)")}      # "ramen" Akali: only sold in the Gift of the Rift bundle
+
+
 def upsert(conn, cards):
     for c in cards:
+        if c["id"] in SET_FIX:
+            c = {**c, "set_id": SET_FIX[c["id"]][0], "set_label": SET_FIX[c["id"]][1]}
         conn.execute(
             """INSERT INTO cards(id,name,set_id,set_label,number,number_text,type,rarity,orientation,
                                  max_copies,image_url,raw,energy,might,power,supertype,domains,tags,
@@ -148,6 +154,8 @@ def download_image(card):
             r = requests.get(card["image_url"], headers=HEADERS, timeout=60)
             r.raise_for_status()
             im = Image.open(io.BytesIO(r.content)).convert("RGB")
+            if card.get("orientation") == "landscape" and im.height > im.width:
+                im = im.rotate(-90, expand=True)          # a battlefield sent standing on its side (rad-184)
             im.thumbnail((560, 560))
             im.save(path, "JPEG", quality=88)
             return True
