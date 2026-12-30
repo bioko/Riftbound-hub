@@ -122,10 +122,12 @@
     return mem.decks;
   }
 
+  // which cards the active decks use (inactive decks are ignored)
   function usageOf(rows, game) {
     const g = G(game), use = {};
     for (const r of rows) {
       const d = g.deckFromRow(r), per = new Map();
+      if (!d.active) continue;
       for (const [cid, q] of g.deckCards(d)) per.set(cid, (per.get(cid) || 0) + q);
       for (const [cid, q] of per) {
         const u = (use[cid] ||= { qty: 0, decks: [] });
@@ -327,7 +329,8 @@
   // ---------- decks ----------
   RB.listDecks = async function () {
     const { byId, owned } = await context(), g = G();
-    return (await deckRows()).map(r => g.summary(g.deckFromRow(r), byId, owned));
+    const list = (await deckRows()).map(r => { const d = g.deckFromRow(r); return { ...g.summary(d, byId, owned), active: d.active }; });
+    return [...list.filter(d => d.active), ...list.filter(d => !d.active)];      // active decks first
   };
   RB.getDeck = async function (id) {
     const row = (await deckRows()).find(r => String(r.id) === String(id));
@@ -342,7 +345,15 @@
     mem.decks = (await allDeckRows()).filter(r => String(r.id) !== String(id)); mem.decks.unshift(row);
     return RB.getDeck(id);
   };
-  async function insertDeck(name, notes, content) {
+  RB.setDeckActive = async function (id, active) {
+    const cur = must(await RB.connect().from("decks").select("content").eq("id", id).single());    // fresh: the deck may have been edited on another device
+    const { active: _, ...content } = cur.content || {};
+    if (!active) content.active = false;
+    const row = must(await RB.connect().from("decks").update({ content }).eq("id", id).select("id,game,name,notes,content,updated_at").single());
+    mem.decks = (await allDeckRows()).map(r => String(r.id) === String(id) ? row : r);
+  };
+  async function insertDeck(name, notes, content) {      // a new deck starts inactive
+    content = { ...content, active: false };
     const row = must(await RB.connect().from("decks").insert({ name, notes, content, game: RB.game }).select("id,game,name,notes,content,updated_at").single());
     mem.decks = [row, ...(await allDeckRows())];
     return row.id;

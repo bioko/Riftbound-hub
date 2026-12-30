@@ -38,7 +38,7 @@
   }
 
   const deckFromRow = r => { const c = r.content || {};
-    return { id: r.id, name: r.name, notes: r.notes || "", updated: r.updated_at, leader: c.leader || null, main: c.main || {} }; };
+    return { id: r.id, name: r.name, notes: r.notes || "", updated: r.updated_at, leader: c.leader || null, main: c.main || {}, active: c.active !== false }; };
   const deckCards = d => { const o = []; if (d.leader) o.push([d.leader, 1]); for (const [cid, q] of Object.entries(d.main || {})) o.push([cid, q]); return o; };
 
   function validate(deck, byId, owned) {
@@ -114,7 +114,7 @@
     const main = {};
     for (const [k, v] of Object.entries(d.main || {})) { const n = Math.max(0, Math.min(99, parseInt(v, 10) || 0)); if (n > 0) main[String(k)] = n; }
     return { name: ((d.name || "Deck sans nom").trim().slice(0, 80)) || "Deck sans nom", notes: (d.notes || "").slice(0, 5000),
-      content: { leader: d.leader || null, main } };
+      content: { leader: d.leader || null, main, ...(d.active === false && { active: false }) } };
   }
 
   const api = { GROUP_LABELS, groupOf, baseOf, key, setSortKey, cmpKeys, cardFrom, bestPrinting, deckFromRow, deckCards, validate, summary, exportText, importText, cleanDeck };

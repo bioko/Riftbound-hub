@@ -319,3 +319,7 @@ header.top{flex-wrap:wrap;gap:6px 8px;padding:8px 10px}
 .loginbox:has(.about){display:block}.loginbox .about{padding:16px;border-right:0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4}.loginbox:has(.about) .lgform{padding:16px}
 .about h3{font-size:18px}.about ul{margin-top:10px;gap:5px}.about li b{display:inline}.about li b::after{content:" :"}.about p.hint{margin-top:10px}
 }
+/* active / inactive decks */
+.dhint{grid-column:1/-1;margin:0}
+.dhead{display:flex;align-items:center;gap:8px;margin-bottom:4px}.dhead .dname{flex:1;min-width:0}.dact{flex:none;white-space:nowrap;padding:3px 9px;font-size:12px}
+.dact.on{border:1px solid #3fae7a;color:#7fe0b0;background:#3fae7a22}span.dact{border-radius:6px}

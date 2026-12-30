@@ -3,11 +3,11 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 
 async function load() {
   const decks = await RB.listDecks();
-  $("#decks").innerHTML = decks.length ? decks.map(d => `
+  $("#decks").innerHTML = decks.length ? (RB.readOnly ? "" : `<p class="hint dhint">Seuls les decks <b>actifs</b> comptent dans la collection (« 3 dans 1 deck » sur les cartes). Appuie sur « Actif / Inactif » pour changer.</p>`) + decks.map(d => `
     <div class="deckcard" data-id="${d.id}">
       <div class="dimg">${d.legend && d.legend.image ? `<img src="${d.legend.image}" loading="lazy">` : `<div class="noleg">${RB.game === "onepiece" ? "Pas encore de Leader" : "Pas encore de Legend"}</div>`}</div>
       <div class="dinfo">
-        <div class="dname">${esc(d.name)}</div>
+        <div class="dhead"><div class="dname">${esc(d.name)}</div>${RB.readOnly ? (d.active ? `<span class="dact on">● Actif</span>` : "") : `<button data-act="active" class="dact${d.active ? " on" : ""}" aria-pressed="${d.active}" title="${d.active ? "Ce deck compte dans la collection. Appuie pour le désactiver." : "Ce deck ne compte pas dans la collection. Appuie pour l'activer."}">${d.active ? "● Actif" : "○ Inactif"}</button>`}</div>
         <div class="dmeta">${d.legend ? esc(d.legend.name) : "—"}</div>
         <div class="dmeta">${d.domains.map(x => `<span class="dom">${RB.icon(x)}${esc(x)}</span>`).join("")}</div>
         <div class="dmeta">${RB.game === "onepiece" ? `Main ${d.counts.main}/50` : `Main ${d.counts.main}/40 · Runes ${d.counts.runes}/12 · BF ${d.counts.battlefields}/3${d.counts.side ? ` · Side ${d.counts.side}` : ""}`}</div>
@@ -30,7 +30,8 @@ $("#decks").addEventListener("click", async e => {
   const id = card.dataset.id, act = e.target.dataset.act;
   try {
     if (RB.readOnly) return deckView(id);          // shared view: the deck as pictures
-    if (act === "dup") { await RB.duplicateDeck(id); load(); }
+    if (act === "active") { e.target.disabled = true; try { await RB.setDeckActive(id, e.target.getAttribute("aria-pressed") !== "true"); } finally { e.target.disabled = false; } await load(); }
+    else if (act === "dup") { await RB.duplicateDeck(id); load(); }
     else if (act === "del") { if (confirm("Supprimer ce deck ? C'est définitif.")) { await RB.deleteDeck(id); load(); } }
     else location.href = "editor.html?id=" + id;
   } catch (err) { alert("Erreur : " + RB.errText(err)); }

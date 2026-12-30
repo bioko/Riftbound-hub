@@ -202,7 +202,7 @@
       notes: (d.notes || "").slice(0, 5000),
       content: { legend: d.legend || null, champion: d.champion || null,
         battlefields: [...new Set((d.battlefields || []).map(String))].slice(0, 3),
-        runes: qmap(d.runes), main: qmap(d.main), side: qmap(d.side) },
+        runes: qmap(d.runes), main: qmap(d.main), side: qmap(d.side), ...(d.active === false && { active: false }) },
     };
   }
 
@@ -210,7 +210,8 @@
   const deckFromRow = r => {
     const c = r.content || {};
     return { id: r.id, name: r.name, notes: r.notes || "", updated: r.updated_at, legend: c.legend || null, champion: c.champion || null,
-      battlefields: c.battlefields || [], runes: c.runes || {}, main: c.main || {}, side: c.side || {} };
+      battlefields: c.battlefields || [], runes: c.runes || {}, main: c.main || {}, side: c.side || {},
+      active: c.active !== false };      // only active decks count on the collection cards; decks saved before this option are active
   };
   const deckCards = d => {            // [card id, copies] — runes are not counted
     const out = [];

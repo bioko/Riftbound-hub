@@ -43,7 +43,7 @@ let setsTimer; const loadSetsSoon = () => { clearTimeout(setsTimer); setsTimer =
 function usedBadge(c) {
   if (!c.used) return "";
   const short = c.used > c.total, tip = (c.used_in || []).map(d => `${d.name} ×${d.qty}`).join("\n");
-  return `<span class="usedbadge${short ? " short" : ""}" title="${tip.replace(/"/g, "&quot;")}${short ? `\nTu en as ${c.total}, tes decks en demandent ${c.used}` : ""}">▤ ${c.used} dans ${c.used_in.length} deck${c.used_in.length > 1 ? "s" : ""}${short ? " ⚠" : ""}</span>`;
+  return `<span class="usedbadge${short ? " short" : ""}" title="${tip.replace(/"/g, "&quot;")}${short ? `\nTu en as ${c.total}, tes decks actifs en demandent ${c.used}` : ""}">▤ ${c.used} dans ${c.used_in.length} deck${c.used_in.length > 1 ? "s" : ""}${short ? " ⚠" : ""}</span>`;
 }
 
 // ---------- controls under the card picture: one − n + counter; the icons choose what it counts ----------

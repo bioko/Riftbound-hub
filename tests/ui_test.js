@@ -225,6 +225,28 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(lineOf(pe).className === "bad" && /Paire bannie .*Bonney.*Luffy|Paire bannie .*Luffy.*Bonney/.test(lineOf(pe).textContent) && pe.$$("#pool .banbadge").length === 1, "One Piece: pair explained in the deck check; the banner is only on the banned card");
   ok(![bc, bd, be, bg, pl, pe].some(x => x.errors.length), "no JS errors with banned cards");
 
+  // 5c. active / inactive decks: only active decks count on the collection cards
+  const FA = makeFake(rows); FA.db.session = F.db.session;
+  FA.db.decks.push(dk("one", "riftbound", { main: { [mains[1]]: 2 } }), dk("two", "riftbound", { main: { [mains[1]]: 1 }, active: false }));
+  const usedOn = async () => { const c = await open("riftbound/collection.html", { fake: FA }), b = c.$(`#grid .ccard[data-id="${mains[1]}"] .usedbadge`); ok(!c.errors.length, "no JS errors in the collection " + c.errors.join("|")); return b ? b.textContent : ""; };
+  ok(/2 dans 1 deck/.test(await usedOn()), "collection: a deck without the setting counts, an inactive one does not");
+  const al = await open("riftbound/decks.html", { fake: FA }), dbtn = id => al.$(`[data-id="${id}"] [data-act=active]`), rowOf = id => FA.db.decks.find(d => d.id === id);
+  ok(/● Actif/.test(dbtn("one").textContent) && /○ Inactif/.test(dbtn("two").textContent), "deck list shows active / inactive");
+  click(al.w, dbtn("two")); await wait(80);
+  ok(/● Actif/.test(dbtn("two").textContent) && !("active" in rowOf("two").content) && /3 dans 2 decks/.test(await usedOn()), "activate a deck: it counts");
+  click(al.w, dbtn("one")); await wait(80); click(al.w, dbtn("two")); await wait(80);
+  ok(rowOf("one").content.active === false && rowOf("one").content.main[mains[1]] === 2 && (await usedOn()) === "", "no active deck: no banner, cards kept");
+  click(al.w, dbtn("one")); await wait(80); ok(al.$(".deckcard").dataset.id === "one", "active decks come first");
+  click(al.w, al.$('[data-id="one"] [data-act=dup]')); await wait(80);
+  ok(FA.db.decks.length === 3 && FA.db.decks.find(d => !["one", "two"].includes(d.id)).content.active === false, "a copy starts inactive");
+  const ae = await open("riftbound/editor.html", { fake: FA, search: "?id=two" });
+  type(ae.w, ae.$("#deckName"), "Renamed"); await wait(800);
+  ok(rowOf("two").name === "Renamed" && rowOf("two").content.active === false, "editing a deck keeps it inactive");
+  FP.db.decks.find(d => d.id === "fine").content.active = false;
+  const oe = await open("onepiece/editor.html", { fake: FP, search: "?id=fine" }); type(oe.w, oe.$("#deckName"), "Fine 2"); await wait(800);
+  ok(FP.db.decks.find(d => d.id === "fine").content.active === false && FP.db.decks.find(d => d.id === "fine").name === "Fine 2", "One Piece: editing keeps it inactive");
+  ok(!al.errors.length && !ae.errors.length && !oe.errors.length, "no JS errors with active decks " + al.errors.concat(ae.errors, oe.errors).join("|"));
+
   // 6. hub stats
   const hub = await open("index.html", { fake: F });
   ok(hub.$$(".pick").length === 2 && /cartes possédées/.test(hub.$(".pick.ready").textContent), "hub shows 2 game boxes with stats");
