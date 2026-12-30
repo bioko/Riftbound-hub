@@ -123,8 +123,17 @@
     $("#lgMail", d).focus();
   }
 
+  // a ✕ in the search box (collection and deck editor) to erase everything at once; hidden by the CSS while the box is empty
+  function clearable(input) {
+    const box = document.createElement("span"), x = document.createElement("button");
+    box.className = "qwrap"; x.type = "button"; x.className = "qx"; x.textContent = "✕"; x.title = "Effacer la recherche"; x.setAttribute("aria-label", x.title);
+    input.replaceWith(box); box.append(input, x);
+    x.onclick = () => { input.value = ""; input.dispatchEvent(new Event("input", { bubbles: true })); input.focus(); };
+  }
+
   (async function () {
     fixNav();
+    document.querySelectorAll("input#q[type=search]").forEach(clearable);
     if (!RB.configured()) {
       banner(`⚠ Site pas encore configuré : ouvre <code>web/js/config.js</code> et colle l'adresse et la clé publique de ton projet Supabase (voir le README, étape 2).`, "");
       return;

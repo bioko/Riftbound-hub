@@ -248,6 +248,13 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(FP.db.decks.find(d => d.id === "fine").content.active === false && FP.db.decks.find(d => d.id === "fine").name === "Fine 2", "One Piece: editing keeps it inactive");
   ok(!al.errors.length && !ae.errors.length && !oe.errors.length, "no JS errors with active decks " + al.errors.concat(ae.errors, oe.errors).join("|"));
 
+  // 5e. ✕ in the search box
+  for (const page of ["riftbound/collection.html", "onepiece/collection.html", "riftbound/editor.html", "onepiece/editor.html"]) {
+    const op1 = page.startsWith("onepiece"), sp = await open(page, { fake: op1 ? FP : FA, search: page.includes("editor") ? (op1 ? "?id=fine" : "?id=two") : "" }), cards = () => sp.$$(page.includes("editor") ? "#pool .tile" : "#grid .ccard").length;
+    const n0 = cards(); type(sp.w, sp.$("#q"), "zzzz"); await wait(300); const n1 = cards(); click(sp.w, sp.$(".qwrap .qx")); await wait(300);
+    ok(n0 > 0 && n1 === 0 && cards() === n0 && sp.$("#q").value === "" && sp.d.activeElement === sp.$("#q") && !sp.errors.length, "✕ erases the search: " + page + " " + sp.errors.join("|"));
+  }
+
   // 5d. Chosen Champion box: only the champion units of the Legend, one tile per card whatever the art
   const rc = (id, name, type, tags, x = {}) => ({ ...rows[0], id, name, type, tags, supertype: "", domains: ["fury"], set_id: "RAD", set_label: "Radiance", number: 1, number_text: "1", alt_art: false, overnumbered: false, signature: false, ...x });
   const FC = makeFake([rc("rad-143", "Mordekaiser, Iron Revenant", "Legend", ["mordekaiser"]), rc("rad-020", "Mordekaiser, Twice Slain", "Unit", ["mordekaiser", "noxus"]), rc("rad-020a", "Mordekaiser, Twice Slain (Alternate Art)", "Unit", ["mordekaiser", "noxus"], { alt_art: true }),
