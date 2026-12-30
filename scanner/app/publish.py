@@ -3,12 +3,14 @@
 Run it after ./run.sh sync (new set released) or after adding custom images.  Needs, in scanner/.env :
     SUPABASE_URL=https://xxxx.supabase.co
     SUPABASE_SERVICE_KEY=...   (the SECRET "service_role" key — never put it in the website or on GitHub)
-Options:  --no-images  only the card data      --force-images  upload every picture again
+Options:  --new        only the cards that are not on the website yet (nothing already online is changed; tokens are skipped)
+          --no-images  only the card data      --force-images  upload every picture again
 """
 import argparse
 import io
 import json
 import os
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -66,10 +68,21 @@ def row_for(c, has_pic):
             "clean_name": c["clean_name"], "extra": card_text(c), "image_path": f"{PREFIX}/{c['id']}.jpg" if has_pic else None}
 
 
+def online_ids(url, H):
+    ids = set()
+    while True:
+        r = requests.get(f"{url}/rest/v1/cards?select=id&game=eq.riftbound&order=id&limit=1000&offset={len(ids)}", headers=H, timeout=60)
+        r.raise_for_status()
+        got = r.json(); ids |= {x["id"] for x in got}
+        if len(got) < 1000:
+            return ids
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-images", action="store_true")
     ap.add_argument("--force-images", action="store_true")
+    ap.add_argument("--new", action="store_true")
     a = ap.parse_args(argv)
     url, key = load_env()
     # new-style secret keys (sb_secret_...) go in the apikey header only; the old service_role JWT also goes in Authorization
@@ -79,6 +92,12 @@ def main(argv=None):
         custom.import_images(conn)          # make sure dropped-in custom pictures are cards first
         cards = db.catalog(conn)
     print(f"{len(cards)} cards in the local catalogue")
+    if a.new:
+        online = online_ids(url, H)
+        cards = [c for c in cards if c["id"] not in online and c["kind"] != "token" and not re.match(r"t\d", c["number_text"] or "", re.I)]
+        print(f"{len(online)} already online, {len(cards)} new")
+        if not cards:
+            return
 
     if not a.no_images:   # the public bucket the website reads pictures from
         r = requests.post(f"{url}/storage/v1/bucket", headers=H, json={"id": BUCKET, "name": BUCKET, "public": True}, timeout=30)

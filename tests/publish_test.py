@@ -3,10 +3,13 @@ import json, os, subprocess, sys, threading, tempfile, shutil
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-log = {"bucket": [], "objects": {}, "rows": [], "auth": set(), "headers": []}
+log = {"bucket": [], "objects": {}, "rows": [], "auth": set(), "headers": [], "online": []}
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
+    def do_GET(self):      # the ids already online (every card except two), for --new
+        out = json.dumps([{"id": i} for i in log["online"]]).encode()
+        self.send_response(200); self.end_headers(); self.wfile.write(out)
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         log["auth"].add(self.headers.get("Authorization"))
@@ -41,11 +44,15 @@ ok(len(log["objects"]) == 54 and "riftbound/DEMO-001.jpg" in log["objects"], "54
 ok(max(log["objects"].values()) < 60000, "pictures are small thumbnails (<60 KB)")
 ok(log["auth"] == {"Bearer secret-key"}, "service key sent as Bearer token")
 r = next(x for x in log["rows"] if x["id"] == "DEMO-L01")
-ok(isinstance(r["domains"], list) and r["image_path"] == "riftbound/DEMO-L01.jpg" and r["max_copies"] == 2 and r["alt_art"] is False, "row shape: arrays, booleans, image_path, legend max 2")
+ok(isinstance(r["domains"], list) and r["image_path"] == "riftbound/DEMO-L01.jpg" and r["max_copies"] == 1 and r["alt_art"] is False, "row shape: arrays, booleans, image_path, legend max 1")
 ok(any(h.get("x-upsert") == "true" for h in log["headers"]) and any("merge-duplicates" in h.get("Prefer", "") for h in log["headers"]), "upsert headers set")
 log["objects"].clear(); log["rows"].clear()
 run()
 ok(len(log["objects"]) == 0 and len(log["rows"]) == 54, "second run uploads no pictures again, refreshes rows")
 log["rows"].clear(); run("--no-images")
 ok(len(log["rows"]) == 54 and all(x["image_path"] for x in log["rows"]), "--no-images keeps previously published pictures referenced")
+ids = [x["id"] for x in log["rows"]]; log["online"] = ids[2:]; log["rows"].clear(); log["objects"].clear(); run("--new")
+ok(sorted(x["id"] for x in log["rows"]) == sorted(ids[:2]), "--new sends only the cards that are not online")
+log["online"] = ids; log["rows"].clear(); run("--new")
+ok(not log["rows"], "--new with nothing new sends nothing")
 sys.exit(1 if fails else 0)

@@ -2,9 +2,10 @@
 
     ./run.sh rifthunt                 add the missing cards of RAD
     ./run.sh rifthunt --sets RAD,VEN  choose the sets (only cards you don't already have are added, so nothing is duplicated)
+    ./run.sh rifthunt --promos        add the missing promo cards of every set (add --dry-run to only see the list)
     ./run.sh rifthunt --list          show the sets RiftHunt knows
     ./run.sh rifthunt --no-images     card data only
-Afterwards run  ./run.sh publish  to put them on the website.   Your collection counts are never touched.
+Afterwards run  ./run.sh publish --new  to put them on the website.   Your collection counts are never touched.
 RiftHunt is free and needs no key (https://rifthunt.com/api/). Card data and pictures belong to Riot Games.
 """
 import argparse
@@ -17,7 +18,7 @@ import requests
 
 from . import custom, db
 from .config import DATA_DIR, max_copies_for
-from .sync import download_image, reindex, upsert
+from .sync import download_image, printed_number, reindex, upsert
 
 API = "https://api.rifthunt.com"
 HEADERS = {"User-Agent": "riftbound-organizer/0.2 (personal collection tool)"}
@@ -107,9 +108,76 @@ def normalise(raw, label=None):
     }
 
 
+def add(conn, new, images=True):
+    upsert(conn, new)
+    if images:
+        print(f"Downloading {len(new)} picture(s)...")
+        with ThreadPoolExecutor(6) as ex:
+            ok = sum(ex.map(download_image, new))
+        print(f"{ok}/{len(new)} pictures downloaded")
+    custom.import_images(conn)
+    reindex(conn)
+    print("Done. Now run  ./run.sh publish --new  to put the new cards on the website.")
+
+
+# ---------- promos ----------
+PROMO_SETS = {"OPP": "Riftbound Organized Play Promotional Cards", "PR": "Riftbound Promotional Cards", "JDG": "Riftbound Judge Promotional Cards",
+              "SGN": "Secret Garden (Promo)", "KDA": "K/DA Couture Collection (Promo)", "GRFT": "Gift of the Rift (Promo)"}   # "Promo" in the label: sorted last, never the default printing in decks
+PROMO_RUNES = ("SFD", "UNL", "VEN", "RAD")                      # sets that have their own promo runes (r01b, r01c...)
+SUFFIX = re.compile(r"\s*\(([^()]*)\)\s*$")
+bare_name = lambda s: SUFFIX.sub("", s or "").strip()
+
+
+def promo_cards(have, fetched):
+    """Missing promos as card rows.  have = {id: card} of the local list, fetched = every RiftHunt printing.
+    Name, type, domains... are copied from the normal printing we already have, so decks see the promo as the same card."""
+    rid = lambda r: str(r.get("riftbound_id") or "").lower()
+    base = {}
+    for starter in (False, True):                               # oracle id -> our normal printing ("(Starter)" ones only if there is no other)
+        for r in fetched:
+            c = have.get(rid(r)) or have.get(f"{r['set']}-{r.get('collector_number')}".lower())      # cards added from RiftHunt have short ids (rad-110)
+            if c and "promo" not in str(c["set_label"]).lower() and (starter or not SUFFIX.search(c["name"])):
+                base.setdefault(r["oracle_id"], c)
+    todo = [r for r in fetched if rid(r) and not is_token(r) and (
+        r["set"].upper() in PROMO_SETS or (r["set"].upper() in PROMO_RUNES and r.get("rarity") == "promo"))]
+    twins = {}
+    for r in todo:
+        twins.setdefault(rid(r), []).append(r)
+    out = []
+    for i, group in twins.items():
+        for r in group:
+            m = SUFFIX.search(r["name"]); suffix = m[1] if m else ""
+            cid, mine = i, have.get(i)
+            if len(group) > 1:                                  # same number, several versions (Metal, Champion, Top 8): one id each
+                m2 = SUFFIX.search(mine["name"]) if mine else None
+                if mine and (m2[1] if m2 else "") == suffix:
+                    continue
+                cid = i + "-" + (re.sub(r"[^a-z0-9]+", "", suffix.lower()) or "promo")
+            if cid in have:
+                continue
+            c = normalise(r, PROMO_SETS.get(r["set"].upper()))
+            b = base.get(r["oracle_id"])
+            c["id"] = cid
+            if b:
+                for k in ("type", "supertype", "orientation", "max_copies", "energy", "might", "power"):
+                    c[k] = b[k]
+                c["domains"], c["tags"] = json.dumps(b["domains"]), json.dumps(b["tags"])
+                c["name"] = bare_name(b["name"]) + (f" ({suffix})" if suffix else "")
+                c["set_label"] = PROMO_SETS.get(c["set_id"]) or next((x["set_label"] for x in have.values() if x["set_id"] == c["set_id"]), c["set_id"])
+            c["number_text"] = re.sub(r"^0+(?=\d)", "", printed_number(i, c["number_text"]))
+            c["signature"] = int("*" in i)
+            if c["type"].lower() == "rune":
+                c["alt_art"] = 1
+            c["clean_name"] = re.sub(r"[^a-z0-9]+", " ", c["name"].lower()).strip()
+            c["_base"] = b["id"] if b else None
+            out.append(c)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--sets", default="RAD"); ap.add_argument("--list", action="store_true"); ap.add_argument("--no-images", action="store_true")
+    ap.add_argument("--promos", action="store_true"); ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     names = set_names()
     if a.list:
@@ -117,6 +185,17 @@ def main(argv=None):
             print(f"  {k:<6} {v}")
         return
     db.init()
+    if a.promos:
+        with ThreadPoolExecutor(3) as ex:
+            fetched = [r for cards in ex.map(fetch_set, names) for r in cards]
+        with db.connect() as conn:
+            new = promo_cards({c["id"].lower(): c for c in db.catalog(conn)}, fetched)
+            print(f"{len(fetched)} printings at RiftHunt, {len(new)} missing promo(s)")
+            for c in new:
+                print(f"  {c['id']:<26} {c['name']}  [{c['set_id']} #{c['number_text']}, {c['rarity']}]" + ("" if c["_base"] else "  ! no normal printing found"))
+            if new and not a.dry_run:
+                add(conn, new, not a.no_images)
+        return
     with db.connect() as conn:
         gone = conn.execute("DELETE FROM cards WHERE number_text GLOB '[tT][0-9]*' OR lower(coalesce(supertype,'')) LIKE '%token%'").rowcount
         if gone:
@@ -141,15 +220,7 @@ def main(argv=None):
             new += fresh
         if not new:
             print("Nothing to add."); return
-        upsert(conn, new)
-        if not a.no_images:
-            print(f"Downloading {len(new)} picture(s)...")
-            with ThreadPoolExecutor(6) as ex:
-                ok = sum(ex.map(download_image, new))
-            print(f"{ok}/{len(new)} pictures downloaded")
-        custom.import_images(conn)
-        reindex(conn)
-    print("Done. Now run  ./run.sh publish  to put the new cards on the website.")
+        add(conn, new, not a.no_images)
 
 
 if __name__ == "__main__":

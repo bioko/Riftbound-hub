@@ -4,7 +4,7 @@
 #         ./run.sh import         -> add pictures you dropped in data/riftbound/images/ (also automatic at start)
 #         ./run.sh publish        -> upload the card catalogue + pictures to Supabase (website reads them)
 #         ./run.sh onepiece       -> scrape the One Piece card list + pictures and upload them (options: --only OP01, --no-images, --list)
-#         ./run.sh rifthunt       -> add cards Riftcodex lacks (Radiance...) from the RiftHunt API (--sets RAD,VEN  --list)
+#         ./run.sh rifthunt       -> add cards Riftcodex lacks (Radiance...) from the RiftHunt API (--sets RAD,VEN  --promos  --list)
 #         ./run.sh export-old     -> export the collection/decks of the old local version to old_collection.json
 #         ./run.sh doctor [name]  -> check what the card data contains (default name: kennen);  ./run.sh doctor sets  -> sets the API lists vs your local cards
 #         ./run.sh demo           -> start with fake demo cards (no internet) to test recognition
