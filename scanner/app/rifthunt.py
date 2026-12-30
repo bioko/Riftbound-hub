@@ -2,7 +2,7 @@
 
     ./run.sh rifthunt                 add the missing cards of RAD
     ./run.sh rifthunt --sets RAD,VEN  choose the sets (only cards you don't already have are added, so nothing is duplicated)
-    ./run.sh rifthunt --promos        add the missing promo cards of every set (add --dry-run to only see the list)
+    ./run.sh rifthunt --promos        add the missing promo cards and runes of every set (add --dry-run to only see the list)
     ./run.sh rifthunt --list          show the sets RiftHunt knows
     ./run.sh rifthunt --no-images     card data only
 Afterwards run  ./run.sh publish --new  to put them on the website.   Your collection counts are never touched.
@@ -123,7 +123,7 @@ def add(conn, new, images=True):
 # ---------- promos ----------
 PROMO_SETS = {"OPP": "Riftbound Organized Play Promotional Cards", "PR": "Riftbound Promotional Cards", "JDG": "Riftbound Judge Promotional Cards",
               "SGN": "Secret Garden (Promo)", "KDA": "K/DA Couture Collection (Promo)", "GRFT": "Gift of the Rift (Promo)"}   # "Promo" in the label: sorted last, never the default printing in decks
-PROMO_RUNES = ("SFD", "UNL", "VEN", "RAD")                      # sets that have their own promo runes (r01b, r01c...)
+RUNE_SETS = ("SFD", "UNL", "VEN", "RAD")                        # sets with their own runes (r01, r01a, r01b...): Riftcodex lacks some
 SUFFIX = re.compile(r"\s*\(([^()]*)\)\s*$")
 bare_name = lambda s: SUFFIX.sub("", s or "").strip()
 
@@ -139,7 +139,7 @@ def promo_cards(have, fetched):
             if c and "promo" not in str(c["set_label"]).lower() and (starter or not SUFFIX.search(c["name"])):
                 base.setdefault(r["oracle_id"], c)
     todo = [r for r in fetched if rid(r) and not is_token(r) and (
-        r["set"].upper() in PROMO_SETS or (r["set"].upper() in PROMO_RUNES and r.get("rarity") == "promo"))]
+        r["set"].upper() in PROMO_SETS or (r["set"].upper() in RUNE_SETS and r.get("type") == "Rune"))]
     twins = {}
     for r in todo:
         twins.setdefault(rid(r), []).append(r)
@@ -167,7 +167,10 @@ def promo_cards(have, fetched):
             c["number_text"] = re.sub(r"^0+(?=\d)", "", printed_number(i, c["number_text"]))
             c["signature"] = int("*" in i)
             if c["type"].lower() == "rune":
-                c["alt_art"] = 1
+                c["alt_art"] = int(c["number_text"][-1:].isalpha())
+                if c["number_text"].endswith("a"):
+                    c["rarity"] = "Rune"                        # like the alternate art runes we already have
+                c["name"] = bare_name(c["name"])
             c["clean_name"] = re.sub(r"[^a-z0-9]+", " ", c["name"].lower()).strip()
             c["_base"] = b["id"] if b else None
             out.append(c)
@@ -190,7 +193,7 @@ def main(argv=None):
             fetched = [r for cards in ex.map(fetch_set, names) for r in cards]
         with db.connect() as conn:
             new = promo_cards({c["id"].lower(): c for c in db.catalog(conn)}, fetched)
-            print(f"{len(fetched)} printings at RiftHunt, {len(new)} missing promo(s)")
+            print(f"{len(fetched)} printings at RiftHunt, {len(new)} missing promo(s) / rune(s)")
             for c in new:
                 print(f"  {c['id']:<26} {c['name']}  [{c['set_id']} #{c['number_text']}, {c['rarity']}]" + ("" if c["_base"] else "  ! no normal printing found"))
             if new and not a.dry_run:
