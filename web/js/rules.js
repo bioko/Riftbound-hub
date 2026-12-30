@@ -22,13 +22,24 @@
     return 0;
   }
 
+  // The number printed on the card. Riftcodex only sends digits ("1" for SP1, "19" for 019a), but the card id has the full
+  // number: ven-sp1-006 -> SP1, ven-r01 -> R01, ven-019a-166 -> 19a, ogn-299*-298 -> 299*. Same rule in scanner/app/sync.py.
+  function printedNumber(id, text) {
+    text = String(text || "");
+    const m = /^[a-z]+-((?:sp|r)?\d+[a-z]*\*?)(?:-\d+)?$/i.exec(id || "");
+    if (!m) return text;
+    const bare = s => s.toLowerCase().replace(/^0+(?=\d)/, "");
+    if (/^\d/.test(m[1])) return bare(m[1]) === bare(text) ? text : bare(m[1]);
+    return m[1].replace(/^(sp|r)/i, p => p.toUpperCase());
+  }
+
   // catalogue row (+ the user's collection row, optional) -> the card object the pages use
   function cardFrom(r, own, imageBase) {
     own = own || {};
     const normal = own.normal || 0, foil = own.foil || 0, max = own.max_override || r.max_copies || 6, total = normal + foil;
-    const kind = kindOf(r.type, r.supertype);
+    const kind = kindOf(r.type, r.supertype), number_text = printedNumber(r.id, r.number_text);
     return {
-      id: r.id, name: r.name, set_id: r.set_id, set_label: r.set_label, number: r.number, number_text: r.number_text || "",
+      id: r.id, name: r.name, set_id: r.set_id, set_label: r.set_label, number: /^\d/.test(number_text) ? parseInt(number_text, 10) : r.number, number_text,
       type: r.type, rarity: r.rarity, orientation: r.orientation, kind, supertype: r.supertype || "",
       is_champion: kind === "unit" && ((r.supertype || "") + " " + (r.type || "")).toLowerCase().includes("champion"),
       energy: r.energy, might: r.might, power: r.power, domains: r.domains || [], tags: r.tags || [],

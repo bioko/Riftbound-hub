@@ -61,6 +61,20 @@ def _first(*vals):
     return None
 
 
+def printed_number(rid, text):
+    """The number printed on the card. Riftcodex only sends digits ("1" for SP1, "19" for 019a), but the card id has the
+    full number: ven-sp1-006 -> SP1, ven-r01 -> R01, ven-019a-166 -> 19a. Same rule in web/js/rules.js."""
+    text = "" if text is None else str(text)
+    m = re.fullmatch(r"[a-z]+-((?:sp|r)?\d+[a-z]*\*?)(?:-\d+)?", rid or "", re.I)
+    if not m:
+        return text
+    def bare(s):
+        return re.sub(r"^0+(?=\d)", "", s.lower())
+    if m[1][0].isdigit():
+        return text if bare(m[1]) == bare(text) else bare(m[1])
+    return re.sub(r"^(sp|r)", lambda p: p[0].upper(), m[1], flags=re.I)
+
+
 def normalise(raw):
     """Map a Riftcodex card record to our flat schema. Field names are defensive on purpose."""
     rid = str(_first(raw.get("riftbound_id"), raw.get("id"), raw.get("public_code")) or raw.get("name"))
@@ -77,7 +91,8 @@ def normalise(raw):
     parts = rid.split("-")
     if num_text is None and len(parts) >= 3:
         num_text = parts[1]
-    m = re.match(r"\d+", str(num_text or ""))
+    num_text = printed_number(rid, num_text)
+    m = re.search(r"\d+", num_text)
     number = int(m.group()) if m else None
     return {
         "id": rid,
@@ -85,7 +100,7 @@ def normalise(raw):
         "set_id": set_id,
         "set_label": _first(s.get("label"), s.get("name"), set_id),
         "number": number,
-        "number_text": str(num_text) if num_text is not None else "",
+        "number_text": num_text,
         "type": ctype,
         "rarity": rarity,
         "orientation": orientation,
