@@ -122,7 +122,8 @@ def add(conn, new, images=True):
 
 # ---------- promos ----------
 PROMO_SETS = {"OPP": "Riftbound Organized Play Promotional Cards", "PR": "Riftbound Promotional Cards", "JDG": "Riftbound Judge Promotional Cards",
-              "SGN": "Secret Garden (Promo)", "KDA": "K/DA Couture Collection (Promo)", "GRFT": "Gift of the Rift (Promo)"}   # "Promo" in the label: sorted last, never the default printing in decks
+              "SGN": "Secret Garden (Promo)", "KDA": "K/DA Couture Collection (Promo)", "GRFT": "Gift of the Rift (Promo)",
+              "T1A": "T1 Worlds Champion Player Bundle (Promo)"}   # "Promo" in the label: sorted last, never the default printing in decks
 RUNE_SETS = ("SFD", "UNL", "VEN", "RAD")                        # sets with their own runes (r01, r01a, r01b...): Riftcodex lacks some
 SUFFIX = re.compile(r"\s*\(([^()]*)\)\s*$")
 bare_name = lambda s: SUFFIX.sub("", s or "").strip()
@@ -177,6 +178,30 @@ def promo_cards(have, fetched):
     return out
 
 
+# Promos no card API has yet: id -> (id of the normal printing, picture).  If RiftHunt adds them later they keep the same id: no duplicate.
+EXTRA = {
+    "t1a-001-005": ("ven-084-166", "https://cdn.exburst.dev/cards/riftbound/T1A-001-005-3fd941c3fcce9f43.jpg"),   # Ambessa, The Wolf (Doran)
+    "t1a-002-005": ("sfd-176-221", "https://cdn.exburst.dev/cards/riftbound/T1A-002-005-6bdb3d859c470a46.jpg"),   # Xin Zhao, Vigilant (Oner)
+    "t1a-003-005": ("unl-171-219", "https://cdn.exburst.dev/cards/riftbound/T1A-003-005-f3c8134cf19bf4ad.jpg"),   # Galio, Indefatigable (Faker)
+    "t1a-004-005": ("ogn-193-298", "https://cdn.exburst.dev/cards/riftbound/T1A-004-005-8cc4ecaf08f16f49.jpg"),   # Miss Fortune, Buccaneer (Gumayusi)
+    "t1a-005-005": ("rad-138", "https://cdn.exburst.dev/cards/riftbound/T1A-005-005-778c406e1ee74377.jpg"),       # Seraphine, Not Alone (Keria)
+}
+
+
+def extra_cards(have):
+    """The missing EXTRA cards: a copy of the normal printing (name, text, cost...) with its own set, number and picture."""
+    out = []
+    for cid, (base, url) in EXTRA.items():
+        b = have.get(base)
+        if cid in have or not b:
+            continue
+        code, num = cid.split("-")[0].upper(), int(cid.split("-")[1])
+        out.append({**b, "id": cid, "set_id": code, "set_label": PROMO_SETS[code], "number": num, "number_text": str(num),
+                    "rarity": "Showcase", "image_url": url, "alt_art": 1, "overnumbered": 0, "signature": 0,
+                    "domains": json.dumps(b["domains"]), "tags": json.dumps(b["tags"]), "_base": base})
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--sets", default="RAD"); ap.add_argument("--list", action="store_true"); ap.add_argument("--no-images", action="store_true")
@@ -192,7 +217,9 @@ def main(argv=None):
         with ThreadPoolExecutor(3) as ex:
             fetched = [r for cards in ex.map(fetch_set, names) for r in cards]
         with db.connect() as conn:
-            new = promo_cards({c["id"].lower(): c for c in db.catalog(conn)}, fetched)
+            have = {c["id"].lower(): c for c in db.catalog(conn)}
+            new = promo_cards(have, fetched)
+            new += extra_cards({**have, **{c["id"]: c for c in new}})
             print(f"{len(fetched)} printings at RiftHunt, {len(new)} missing promo(s) / rune(s)")
             for c in new:
                 print(f"  {c['id']:<26} {c['name']}  [{c['set_id']} #{c['number_text']}, {c['rarity']}]" + ("" if c["_base"] else "  ! no normal printing found"))
