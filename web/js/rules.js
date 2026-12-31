@@ -27,6 +27,8 @@
     const promo = /promo/i.test(label || "") ? 1 : 0, i = SET_ORDER.indexOf(setId);
     return [promo, i < 0 ? 99 : i, setId];
   }
+  // promo sets (GRFT, KDA, OPP...) share one box on the collection page
+  const groupOf = (setId, label) => /promo/i.test(label || "") ? "PROMO" : "";
   function cmpKeys(a, b) {
     for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; }
     return 0;
@@ -244,7 +246,7 @@
     return out;
   };
 
-  const api = { deckFromRow, deckCards, key, nameKey, bareName, canBeChosen, REGIONS, SET_ORDER, norm, kindOf, setSortKey, cmpKeys, cardFrom, bestPrinting, validate, summary, exportText, importText, cleanDeck };
+  const api = { deckFromRow, deckCards, key, nameKey, bareName, canBeChosen, REGIONS, SET_ORDER, norm, kindOf, groupOf, setSortKey, cmpKeys, cardFrom, bestPrinting, validate, summary, exportText, importText, cleanDeck };
   root.RULES = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

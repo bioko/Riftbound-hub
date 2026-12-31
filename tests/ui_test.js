@@ -226,6 +226,18 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   ok(lineOf(pe).className === "bad" && /Paire bannie .*Bonney.*Luffy|Paire bannie .*Luffy.*Bonney/.test(lineOf(pe).textContent) && pe.$$("#pool .banbadge").length === 1, "One Piece: pair explained in the deck check; the banner is only on the banned card");
   ok(![bc, bd, be, bg, pl, pe].some(x => x.errors.length), "no JS errors with banned cards");
 
+  // 5b2. all the promo sets in one box, with a button per set once it is open
+  { const promoRows = ["GRFT", "KDA", "OPP"].map((s, i) => ({ ...rows[0], id: s.toLowerCase() + "-001", set_id: s, set_label: s === "OPP" ? "Riftbound Organized Play Promotional Cards" : s + " (Promo)", number: i + 1 }));
+    const FP = makeFake([...rows.filter(r => !/promo/i.test(r.set_label)), ...promoRows]); FP.db.session = F.db.session; FP.db.profiles = F.db.profiles;
+    const pp = await open("riftbound/collection.html", { fake: FP }), ids = () => pp.$$("#grid .ccard").map(e => e.dataset.id).sort().join(), box = () => pp.$('.setbar[data-id="grp:PROMO"]');
+    ok(!!box() && !pp.$('.setbar[data-id="KDA"]') && !pp.$(".promochips") && /0\/3 cartes/.test(box().textContent), "promo sets share one box");
+    click(pp.w, box()); await wait(60);
+    ok(ids() === "grft-001,kda-001,opp-001" && box().classList.contains("on") && pp.$$(".promochips .chip").length === 4, "Promos box shows the cards of every promo set, and a button per set");
+    click(pp.w, pp.$('.promochips [data-id="KDA"]')); await wait(60);
+    ok(ids() === "kda-001" && box().classList.contains("on") && pp.$(".promochips .chip.on").dataset.id === "KDA", "a promo button shows only that set");
+    click(pp.w, pp.$('.setbar[data-id=""]')); await wait(60);
+    ok(!pp.$(".promochips") && !pp.errors.length, "promo buttons go away with another set " + pp.errors.join("|")); }
+
   // 5c. active / inactive decks: only active decks count on the collection cards
   const FA = makeFake(rows); FA.db.session = F.db.session;
   FA.db.decks.push(dk("one", "riftbound", { main: { [mains[1]]: 2 } }), dk("two", "riftbound", { main: { [mains[1]]: 1 }, active: false }));

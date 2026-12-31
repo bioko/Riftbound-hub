@@ -169,7 +169,7 @@
     const out = list.filter(c => {
       if (set_id === "trading" || set_id === "wants") { if (!(set_id === "wants" ? c.wanted : c.trading)) return false; }   // these views mix all sets, ignored cards included
       else if ((set_id === "ignored") !== !!c.ignored) return false;  // ignored cards only show in the 'Ignored' (or Trading / Wants) view
-      if (set_id && set_id !== "ignored" && set_id !== "trading" && set_id !== "wants" && (set_id.startsWith("grp:") ? !(root.RULES_OP && root.RULES_OP.groupOf(c.set_id) === set_id.slice(4)) : c.set_id !== set_id)) return false;
+      if (set_id && set_id !== "ignored" && set_id !== "trading" && set_id !== "wants" && (set_id.startsWith("grp:") ? G().groupOf(c.set_id, c.set_label) !== set_id.slice(4) : c.set_id !== set_id)) return false;
       if (q && !c.name.toLowerCase().includes(q) && !(c.number_text || "").toLowerCase().includes(q)) return false;
       switch (status) {
         case "owned": return c.total > 0;

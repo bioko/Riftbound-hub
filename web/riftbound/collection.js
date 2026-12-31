@@ -19,8 +19,12 @@ async function loadSets() {
   sets = await RB.sets();
   const all = sum(sets);
   if (RB.game !== "onepiece" || !window.RULES_OP) {   // Riftbound: one box per set (whatever the number of sets)
-    $("#setbars").innerHTML = bar("", "Tous les sets", all) + sets.map(s => bar(s.set_id, `${s.label} (${s.set_id})`, s)).join("") + listBars() + ignBar();
-    document.querySelectorAll(".setbar").forEach(el => el.onclick = () => { setId = el.dataset.id; modeById = {}; loadSets(); loadCards(); });
+    const isPromo = s => RULES.groupOf(s.set_id, s.label) === "PROMO", promos = sets.filter(isPromo), inPromos = setId === "grp:PROMO" || promos.some(s => s.set_id === setId);
+    const promoBar = promos.length ? bar("grp:PROMO", "Promos", sum(promos)).replace('class="setbar ', `class="setbar ${inPromos ? "on " : ""}`) : "";     // every promo set in one box
+    const chip = (id, label, tip) => `<button class="chip${setId === id ? " on" : ""}" data-id="${id}" title="${esc(tip)}">${label}</button>`;
+    $("#setbars").innerHTML = bar("", "Tous les sets", all) + sets.filter(s => !isPromo(s)).map(s => bar(s.set_id, `${s.label} (${s.set_id})`, s)).join("") + promoBar + listBars() + ignBar()
+      + (inPromos ? `<div class="promochips">${chip("grp:PROMO", "Toutes les promos", "Toutes les promos")}${promos.map(s => chip(s.set_id, `${s.set_id} ${s.owned}/${s.cards}`, s.label)).join("")}</div>` : "");
+    document.querySelectorAll("#setbars [data-id]").forEach(el => el.onclick = () => { setId = el.dataset.id; modeById = {}; loadSets(); loadCards(); });
     return;
   }
   // many sets (One Piece): a grouped drop-down + one progress box for what is selected

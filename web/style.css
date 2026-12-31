@@ -41,6 +41,7 @@ video{width:100%;height:100%;object-fit:contain;display:block}
 .setbars{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;padding:0 18px 6px}
 .setbar{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;cursor:pointer}
 .setbar.on{border-color:var(--blue)}
+.promochips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .setbar b{display:block}.setbar small{color:var(--dim)}
 .bar{height:6px;background:#2a3142;border-radius:3px;margin:6px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;padding:14px 18px 40px}
