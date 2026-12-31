@@ -65,9 +65,9 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   step("normal", 1); await wait(60);
   ok(num() === "1" && F.db.collection[0].normal === 1, "+ adds a normal copy (saved via rpc)");
   step("foil", 1); await wait(60);
-  ok(num() === "1" && F.db.collection[0].foil === 1 && F.db.collection[0].normal === 1, "foil icon: + adds a foil");
+  ok(num() === "2 (1+1)" && F.db.collection[0].foil === 1 && F.db.collection[0].normal === 1, "foil icon: + adds a foil, the number shows total (normal+foil)");
   step("normal", -1); step("normal", -1); await wait(100);
-  ok(num() === "0" && card().querySelector('[data-mode="foil"] i').textContent === "1", "− never below 0; the number follows the icon");
+  ok(num() === "1 (0+1)" && F.db.collection[0].normal === 0 && card().querySelector('[data-mode="foil"] i').textContent === "1", "− never below 0; the total keeps counting the foils");
   ok(card().querySelector("img") === img, "the picture is not reloaded when counting");
   click(p.w, card().querySelector(".maxbtn")); await wait(60);
   ok(card().querySelector(".maxbtn").textContent.includes("/3"), "custom max (prompt → 3) applied");

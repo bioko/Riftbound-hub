@@ -67,11 +67,19 @@ const modeLabel = m => m === "normal" && RB.game === "onepiece" ? "Exemplaires p
 let modeById = {};                                    // the icon picked on each card (forgotten when you change set)
 const modeOf = c => modeById[c.id] || { trading: "trade", wants: "want" }[setId] || "normal";
 
+// the big number: normal and foil always show the total you own, with the split when there are foils: 6 (4+2)
+function countText(c, m) {
+  if (m !== "normal" && m !== "foil") return MODES[m].get(c);
+  if (RB.game === "onepiece" || !c.foil) return c.total;
+  return `${c.total} <small>(<span class="${m === "normal" ? "on" : ""}">${c.normal}</span>+<span class="f${m === "foil" ? " on" : ""}">${c.foil}</span>)</small>`;
+}
+const countTip = (c, m) => (m === "normal" || m === "foil") && RB.game !== "onepiece" ? `${c.total} au total : ${c.normal} ${c.normal > 1 ? "normales" : "normale"} + ${c.foil} foil` : modeLabel(m);
+
 function controls(c) {
   const m = modeOf(c), n = MODES[m].get(c), over = m === "trade" && n > c.total;
   const noMore = m === "trade" && n >= c.total;       // never trade more than you own
   return `<div class="ctl m-${m}">
-    <div class="ctlnum"><button data-step="-1" ${n ? "" : "disabled"} title="${modeLabel(m)} : un de moins" aria-label="${modeLabel(m)} : un de moins">−</button><b title="${over ? `Tu n'en as que ${c.total}` : modeLabel(m)}">${n}${over ? " ⚠" : ""}</b><button data-step="1" ${noMore ? "disabled" : ""} title="${noMore ? `Tu en as ${c.total}` : `${modeLabel(m)} : un de plus`}" aria-label="${modeLabel(m)} : un de plus">+</button></div>
+    <div class="ctlnum"><button data-step="-1" ${n ? "" : "disabled"} title="${modeLabel(m)} : un de moins" aria-label="${modeLabel(m)} : un de moins">−</button><b title="${over ? `Tu n'en as que ${c.total}` : countTip(c, m)}">${countText(c, m)}${over ? " ⚠" : ""}</b><button data-step="1" ${noMore ? "disabled" : ""} title="${noMore ? `Tu en as ${c.total}` : `${modeLabel(m)} : un de plus`}" aria-label="${modeLabel(m)} : un de plus">+</button></div>
     <div class="ctltabs">${modes().map(k => { const q = MODES[k].get(c);
       return `<button class="t-${k}${k === m ? " on" : ""}${q ? " has" : ""}" data-mode="${k}" aria-pressed="${k === m}" title="${modeLabel(k)} : ${q}" aria-label="${modeLabel(k)} : ${q}">${ICON[k]}${q ? `<i>${q}</i>` : ""}</button>`; }).join("")}
       ${RB.readOnly ? "" : c.ignored ? `<button class="t-ign" data-ign="0" title="Ne plus ignorer cette carte" aria-label="Ne plus ignorer cette carte">${ICON.restore}</button>`

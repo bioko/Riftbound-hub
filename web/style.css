@@ -189,6 +189,8 @@ header h1 .logo{height:var(--logo-size);width:auto;display:block}
 .ctl button{touch-action:manipulation;background:none;border:0;border-radius:0;padding:0;color:inherit}
 .ctlnum{display:flex;align-items:center;height:28px}
 .ctlnum b{flex:1;text-align:center;font-size:17px;color:var(--c)}
+.ctl.m-foil .ctlnum b{color:#fff}
+.ctlnum small{font-size:13px;font-weight:600;color:#a9b1c4;white-space:nowrap}.ctlnum small .f{color:#f5c542}.ctlnum small .on{text-decoration:underline;text-underline-offset:3px}
 .ctlnum button{width:40px;height:100%;font-size:21px;line-height:1}
 .ctltabs{display:flex;height:30px;border-top:1px solid #ffffff1f}
 .ctl .ctltabs button{flex:1 1 0;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;color:var(--t);opacity:.6;border-left:1px solid #ffffff14}
@@ -209,7 +211,8 @@ body.readonly .ctlnum button{visibility:hidden}
 .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 8px 30px}
 .ccard{padding:3px;border-radius:8px}
 .cname{font-size:11px;margin:4px 2px 1px}.cmeta{font-size:10px;margin:0 2px 2px;white-space:nowrap}
-.ctlnum{height:32px}.ctlnum button{width:36px}.ctlnum b{font-size:16px}
+.ctlnum{height:32px}.ctlnum button{width:36px}.ctlnum b{font-size:16px;line-height:1}
+.ctlnum small{display:block;font-size:10px;line-height:1.2}.ctlnum small .on{text-underline-offset:1px}
 .ctltabs{height:32px}.ctltabs svg{width:15px;height:15px}.ctltabs i{right:1px;font-size:9px}
 .usedbadge{top:5px;left:5px;padding:0 4px;font-size:9px}
 .setbars{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px 8px 0}
