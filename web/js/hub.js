@@ -12,7 +12,7 @@ function draw(stats) {
       <div class="info">
         <div class="pname">${esc(g.name)}</div>
         <div class="pfeat">${g.features.map(esc).join(" · ")}</div>
-        ${st ? `<div class="pstats"><div><b>${st.owned}<small style="font-size:12px;color:var(--dim)"> / ${st.cards}</small></b>cartes possédées</div><div><b>${st.copies}</b>exemplaires</div><div><b>${st.decks}</b>deck${st.decks > 1 ? "s" : ""}</div></div>` : ""}
+        ${st ? `<div class="pstats"><div><b>${st.owned}<small style="font-size:12px;color:var(--dim)"> / ${st.cards}</small></b>cartes uniques</div><div><b>${st.copies}</b>exemplaires</div><div><b>${st.decks}</b>deck${st.decks > 1 ? "s" : ""}</div></div>` : ""}
         <span class="pgo">${ready ? "Ouvrir ▸" : "Bientôt"}</span>
       </div>
     </${tag}>`;

@@ -1,19 +1,22 @@
 const $ = s => document.querySelector(s);
 let setId = "", sets = [], shownById = {};
 
-const sum = list => list.reduce((a, s) => ({ cards: a.cards + s.cards, owned: a.owned + s.owned, copies: a.copies + s.copies, target: a.target + s.target }), { cards: 0, owned: 0, copies: 0, target: 0 });
+const sum = list => RB.progress(list.flatMap(s => s.list));        // several sets together: a card printed in two of them counts once
 const nice = s => String(s.label || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/^(BOOSTER PACK|EXTRA BOOSTER|PREMIUM BOOSTER|STARTER DECK EX|STARTER DECK|ULTRA DECK)\s*/i, "").replace(/\s*[\(\[][^)\]]*[\)\]]\s*$/, "").replace(/^-+|-+$/g, "").trim();
 const pl = n => n > 1 ? "s" : "";                    // French plural: 0 and 1 are singular
 const ignBar = () => (sets.ignored || setId === "ignored") ? `<div class="setbar ${setId === "ignored" ? "on" : ""}" data-id="ignored"><b>🚫 Ignorées</b><small>${sets.ignored} carte${pl(sets.ignored)} · hors progression</small></div>` : "";
 const LISTS = { trading: { title: "⇄ Échanges", verb: "à échanger" }, wants: { title: "♥ Souhaits", verb: "souhaité" } };      // extra sets: cards + copies
 const listText = k => { const n = sets[k], q = sets[k + "Copies"]; return `${n} carte${pl(n)} · ${q} exemplaire${pl(q)} ${LISTS[k].verb}${k === "wants" ? pl(q) : ""}`; };
 const listBars = () => Object.keys(LISTS).map(k => `<div class="setbar ${setId === k ? "on" : ""}" data-id="${k}"><b>${LISTS[k].title}</b><small>${listText(k)}</small></div>`).join("");
-// completion = copies owned out of the copies to own (what the bar shows); rounded down, so 100 % really means complete
-const pct = s => { const p = s.target ? 100 * s.copies / s.target : 0; return p > 0 && p < 0.1 ? "<0,1 %" : (Math.floor(p * 10 + 1e-9) / 10).toLocaleString("fr-FR") + " %"; };
-const pctTag = s => `<span class="pct${s.target && s.copies >= s.target ? " done" : ""}" title="Progression : ${s.copies} exemplaires sur ${s.target}">${pct(s).replace("<", "&lt;")}</span>`;
-const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" data-id="${id}"><b class="sbt"><span>${label}</span>${pctTag(s)}</b>
-    <div class="bar"><i style="width:${s.target ? (100 * s.copies / s.target) : 0}%"></i></div>
-    <small>${s.owned}/${s.cards} cartes · ${s.copies}/${s.target} exemplaires</small></div>`;
+// completion = unique cards owned, like ExBurst (what the bar shows); rounded down, so 100 % really means complete
+const share = (n, of) => { const p = of ? 100 * n / of : 0; return p > 0 && p < 0.1 ? "&lt;0,1 %" : (Math.floor(p * 10 + 1e-9) / 10).toLocaleString("fr-FR") + " %"; };
+const pctTag = s => `<span class="pct${s.cards && s.owned >= s.cards ? " done" : ""}" title="Cartes uniques possédées : ${s.owned} sur ${s.cards}">${share(s.owned, s.cards)}</span>`;
+const progress = s => `<div class="bar"><i style="width:${s.cards ? 100 * s.owned / s.cards : 0}%"></i></div>
+    <small class="sbn"><span title="Toutes les versions d'une carte (alt art, promo…) comptent pour une seule"><b>${s.owned}</b>/${s.cards} unique${pl(s.cards)}</span>
+      <span title="Cartes possédées en playset complet, toutes versions confondues"><b>${s.playsets}</b>/${s.cards} playset${pl(s.cards)}</span>
+      <span title="Tous tes exemplaires, surplus compris"><b>${s.copies}</b> exemplaire${pl(s.copies)}</span>
+      <span class="sbm" title="Chaque version comptée à part : ${s.printsOwned}/${s.prints} versions possédées, ${s.filled}/${s.target} exemplaires sans le surplus">Master set ${share(s.filled, s.target)}</span></small>`;
+const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" data-id="${id}"><b class="sbt"><span>${label}</span>${pctTag(s)}</b>${progress(s)}</div>`;
 
 // estimated value of everything you own in this game (Cardmarket); only for yourself, not on a share link
 async function loadValue() {
@@ -39,14 +42,13 @@ async function loadSets() {
   // many sets (One Piece): a grouped drop-down + one progress box for what is selected
   const OP = window.RULES_OP, groups = {};
   sets.forEach(s => (groups[OP.groupOf(s.set_id)] ||= []).push(s));
-  const sel = LISTS[setId] ? { cards: sets[setId], owned: 0, copies: 0, target: 0 } : setId === "ignored" ? { cards: sets.ignored, owned: 0, copies: 0, target: 0 } : setId.startsWith("grp:") ? sum(groups[setId.slice(4)] || []) : setId ? sum(sets.filter(s => s.set_id === setId)) : all;
+  const sel = LISTS[setId] || setId === "ignored" ? null : setId.startsWith("grp:") ? sum(groups[setId.slice(4)] || []) : setId ? sum(sets.filter(s => s.set_id === setId)) : all;
   const title = !setId ? "Tous les sets" : LISTS[setId] ? LISTS[setId].title : setId === "ignored" ? "🚫 Cartes ignorées" : setId.startsWith("grp:") ? OP.GROUP_LABELS[setId.slice(4)] : (s => `${s.set_id} · ${nice(s)}`)(sets.find(s => s.set_id === setId) || { set_id: setId });
   const opt = (v, t) => `<option value="${v}" ${v === setId ? "selected" : ""}>${t}</option>`;
   $("#setbars").innerHTML = `<div class="setpick"><select id="setSel" title="Choisir un set">${opt("", `Tous les sets (${all.owned}/${all.cards})`)}${Object.keys(LISTS).map(k => opt(k, `${LISTS[k].title} (${sets[k]})`)).join("")}${sets.ignored || setId === "ignored" ? opt("ignored", `🚫 Cartes ignorées (${sets.ignored})`) : ""}
     ${Object.keys(OP.GROUP_LABELS).filter(g => groups[g]).map(g => { const t = sum(groups[g]);
       return `<optgroup label="${OP.GROUP_LABELS[g]}">${opt("grp:" + g, `Tout ${OP.GROUP_LABELS[g]} — ${t.owned}/${t.cards}`)}${groups[g].map(s => opt(s.set_id, `${s.set_id} · ${esc(nice(s))} — ${s.owned}/${s.cards}`)).join("")}</optgroup>`; }).join("")}</select>
-    <div class="setbar on" style="min-width:260px"><b class="sbt"><span>${esc(title)}</span>${LISTS[setId] || setId === "ignored" ? "" : pctTag(sel)}</b><div class="bar"><i style="width:${sel.target ? 100 * sel.copies / sel.target : 0}%"></i></div>
-    <small>${LISTS[setId] ? listText(setId) : setId === "ignored" ? `${sel.cards} carte${pl(sel.cards)} ignorée${pl(sel.cards)} · hors progression` : `${sel.owned}/${sel.cards} cartes · ${sel.copies}/${sel.target} exemplaires`}</small></div></div>`;
+    <div class="setbar on" style="min-width:260px"><b class="sbt"><span>${esc(title)}</span>${sel ? pctTag(sel) : ""}</b>${sel ? progress(sel) : `<small>${LISTS[setId] ? listText(setId) : `${sets.ignored} carte${pl(sets.ignored)} ignorée${pl(sets.ignored)} · hors progression`}</small>`}</div></div>`;
   $("#setSel").onchange = e => { setId = e.target.value; modeById = {}; loadSets(); loadCards(); };
 }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

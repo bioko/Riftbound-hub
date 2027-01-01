@@ -339,3 +339,6 @@ header.top{flex-wrap:wrap;gap:6px 8px;padding:8px 10px}
 .qwrap input:placeholder-shown + .qx{display:none}
 .poolbar .qwrap{flex:1;min-width:120px}
 @media(max-width:600px){.filters .qwrap{flex:1 1 0;min-width:0}}
+/* set boxes: unique cards, playsets, copies, master set */
+.sbn{white-space:nowrap;display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:2px 10px}.sbn b{display:inline;color:var(--txt)}.sbn span:nth-child(even){text-align:right}.sbm{opacity:.75}
+@media(max-width:600px){.sbn{grid-template-columns:1fr}.sbn span:nth-child(even){text-align:left}}

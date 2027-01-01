@@ -152,6 +152,7 @@
       const c = g.cardFrom(r, o.get(r.id), base), u = usage[r.id];
       c.extra = r.extra || {};
       c.ignored = !!(o.get(r.id) || {}).ignored;
+      c.playset = r.max_copies || c.max;              // the game's own limit, whatever the limit set by hand on this printing
       c.trading = tr.get(r.id) || 0; c.wanted = wa.get(r.id) || 0;
       c.used = u ? u.qty : 0; c.used_in = u ? u.decks : [];
       return c;
@@ -188,6 +189,19 @@
   };
   RB.cards = async opts => RB.filterCards((await context()).cards, opts);
 
+  // Progress of some cards. cards / owned: unique cards, all arts and printings of a card count as one; playsets: unique cards with a full
+  // playset, all printings together; copies: everything owned, extras included; prints..target: every printing on its own (master set)
+  RB.progress = function (list) {
+    const g = G(), per = new Map(), s = { cards: 0, owned: 0, playsets: 0, copies: 0, prints: 0, printsOwned: 0, filled: 0, target: 0 };
+    for (const c of list) {
+      const k = g.key(c), u = per.get(k) || { have: 0, need: 0 };
+      u.have += c.total; u.need = Math.max(u.need, c.playset); per.set(k, u);
+      s.copies += c.total; s.prints++; if (c.total > 0) s.printsOwned++;
+      s.filled += Math.min(c.total, c.max); s.target += c.max;
+    }
+    for (const u of per.values()) { s.cards++; if (u.have > 0) s.owned++; if (u.have >= u.need) s.playsets++; }
+    return s;
+  };
   RB.sets = async function () {
     const agg = {};
     let ign = 0, trading = 0, tradingCopies = 0, wants = 0, wantsCopies = 0;
@@ -195,16 +209,15 @@
       if (c.trading) { trading++; tradingCopies += c.trading; }
       if (c.wanted) { wants++; wantsCopies += c.wanted; }
       if (c.ignored) { ign++; continue; }
-      const s = (agg[c.set_id] ||= { set_id: c.set_id, label: c.set_label, cards: 0, owned: 0, copies: 0, target: 0, foils: 0 });
-      s.cards++; if (c.total > 0) s.owned++; s.copies += Math.min(c.total, c.max); s.target += c.max; s.foils += c.foil;
+      (agg[c.set_id] ||= { set_id: c.set_id, label: c.set_label, list: [] }).list.push(c);
     }
-    const g = G(), out = Object.values(agg).sort((a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)));
+    const g = G(), out = Object.values(agg).map(s => ({ ...s, ...RB.progress(s.list) })).sort((a, b) => R.cmpKeys(g.setSortKey(a.set_id, a.set_label), g.setSortKey(b.set_id, b.set_label)));
     out.ignored = ign; out.trading = trading; out.tradingCopies = tradingCopies; out.wants = wants; out.wantsCopies = wantsCopies; return out;
   };
   RB.stats = async function (game) {
     const { cards } = await context(game), rows = await deckRows(game);
-    const act = cards.filter(c => !c.ignored);
-    return { cards: act.length, owned: act.filter(c => c.total > 0).length, copies: act.reduce((a, c) => a + c.total, 0), decks: rows.length };
+    const g = G(game), act = cards.filter(c => !c.ignored), uniq = l => new Set(l.map(g.key)).size;      // unique cards, like the collection page
+    return { cards: uniq(act), owned: uniq(act.filter(c => c.total > 0)), copies: act.reduce((a, c) => a + c.total, 0), decks: rows.length };
   };
 
   // one card, with the freshest counts (used by the scanner so it never needs the whole collection)

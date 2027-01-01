@@ -112,8 +112,13 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const plus = () => card().querySelector('[data-step="1"]'), listBar = k => p.$(`.setbar[data-id="${k}"]`), qty = k => (F.db[k].find(r => r.card_id === first) || {}).qty;
   step("normal", 1); step("normal", 1); await wait(350);       // now own 3 (2 normal + 1 foil)
   ok(/0 carte ·/.test(listBar("trading").textContent) && /0 carte ·/.test(listBar("wants").textContent), "Trading and Wants sets start empty");
-  { const s = (await p.w.RB.sets()).reduce((a, x) => ({ c: a.c + x.copies, t: a.t + x.target }), { c: 0, t: 0 });
-    ok(p.$('.setbar[data-id=""] .pct').textContent.replace(/\s/g, "") === String(Math.floor(1000 * s.c / s.t) / 10).replace(".", ",") + "%", "completion % on the sets"); }
+  { const per = {}, K = p.w.RULES.nameKey; rows.forEach(r => { const u = (per[K(r.name)] ||= { have: 0, need: r.max_copies }), o = F.db.collection.find(x => x.card_id === r.id); if (o) u.have += o.normal + o.foil; });
+    const u = Object.values(per), have = u.filter(x => x.have).length, play = u.filter(x => x.have >= x.need).length, copies = u.reduce((a, x) => a + x.have, 0), box = p.$('.setbar[data-id=""]');
+    const q = 1000 * have / u.length, want = q > 0 && q < 1 ? "<0,1%" : String(Math.floor(q + 1e-9) / 10).replace(".", ",") + "%";
+    ok(box.querySelector(".pct").textContent.replace(/\s/g, "") === want, "completion % = unique cards owned");
+    ok(box.textContent.includes(`${have}/${u.length} unique`) && box.textContent.includes(`${play}/${u.length} playset`) && new RegExp(`\\b${copies} exemplaire`).test(box.textContent), "unique cards, playsets and all copies on the sets"); }
+  { const c = (name, total, max = 3, playset = 3) => ({ name, total, max, playset }), s = p.w.RB.progress([c("Jinx, Rebel", 2), c("Jinx, Rebel (Alternate Art)", 1), c("Vi, Destructive", 7, 9), c("Fury Rune", 5, 6, 6), c("Ahri, Alluring", 0)]);
+    ok(s.cards === 4 && s.owned === 3 && s.playsets === 2 && s.copies === 15 && s.prints === 5 && s.printsOwned === 4 && s.filled === 15 && s.target === 24, "progress: arts add up to one playset, extras count as copies, a limit set by hand does not change the playset"); }
   ok(["Legend", "Battlefield", "Rune"].every(k => { const i = p.$(`#f-kind input[value="${k}"]`); return i && i.parentNode.querySelector("img.ric"); }), "legend / battlefield / rune icons in the filter");
   const other = p.$$("#grid .ccard").find(n => n.dataset.id !== first); pick("trade", p, other);
   ok(other.querySelector('[data-step="1"]').disabled && !card().querySelector(".t-trade").classList.contains("on"), "a card you don't own cannot be traded; icons are per card");
@@ -230,7 +235,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   { const promoRows = ["GRFT", "KDA", "OPP"].map((s, i) => ({ ...rows[0], id: s.toLowerCase() + "-001", set_id: s, set_label: s === "OPP" ? "Riftbound Organized Play Promotional Cards" : s + " (Promo)", number: i + 1 }));
     const FP = makeFake([...rows.filter(r => !/promo/i.test(r.set_label)), ...promoRows]); FP.db.session = F.db.session; FP.db.profiles = F.db.profiles;
     const pp = await open("riftbound/collection.html", { fake: FP }), ids = () => pp.$$("#grid .ccard").map(e => e.dataset.id).sort().join(), box = () => pp.$('.setbar[data-id="grp:PROMO"]');
-    ok(!!box() && !pp.$('.setbar[data-id="KDA"]') && !pp.$(".promochips") && /0\/3 cartes/.test(box().textContent), "promo sets share one box");
+    ok(!!box() && !pp.$('.setbar[data-id="KDA"]') && !pp.$(".promochips") && /0\/1 unique/.test(box().textContent), "promo sets share one box");
     click(pp.w, box()); await wait(60);
     ok(ids() === "grft-001,kda-001,opp-001" && box().classList.contains("on") && pp.$$(".promochips .chip").length === 4, "Promos box shows the cards of every promo set, and a button per set");
     click(pp.w, pp.$('.promochips [data-id="KDA"]')); await wait(60);
@@ -287,7 +292,7 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
 
   // 6. hub stats
   const hub = await open("index.html", { fake: F });
-  ok(hub.$$(".pick").length === 2 && /cartes possédées/.test(hub.$(".pick.ready").textContent), "hub shows 2 game boxes with stats");
+  ok(hub.$$(".pick").length === 2 && /cartes uniques/.test(hub.$(".pick.ready").textContent), "hub shows 2 game boxes with stats");
   click(hub.w, hub.$("#aboutMenu .infoi")); ok(!hub.$("#aboutMenu .aboutbox").hidden, "ⓘ on the home page opens the explanation");
   click(hub.w, hub.$("#aboutMenu .aboutbox p")); ok(!hub.$("#aboutMenu .aboutbox").hidden, "clicking inside keeps it open");
   click(hub.w, hub.d.body); ok(hub.$("#aboutMenu .aboutbox").hidden, "clicking elsewhere closes it");
