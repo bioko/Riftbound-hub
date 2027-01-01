@@ -349,6 +349,36 @@ const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input",
   const sc2 = await open("scanner:", { fake: F3, local: true, configured: true });
   ok(true, "(scanner reopens signed in)");
 
+  // prices in the zoom (Cardmarket, supabase/prices.sql)
+  const Fp = makeFake(rows); Fp.db.users.push({ id: "up", email: "p@x.io", password: "secret1" }); Fp.db.profiles.push({ id: "up", username: "P", share_token: null }); Fp.db.session = { user: { id: "up", email: "p@x.io" } };
+  const none = { low: null, trend: null, avg7: null, avg30: null, low_foil: null, trend_foil: null, avg7_foil: null, avg30_foil: null, foil_only: false, price_date: "2027-01-01" };
+  Fp.db.card_prices.push({ ...none, card_id: rows[0].id, product_id: 845712, low: 0.02, trend: 0.06, avg7: 0.05, avg30: 0.06, avg7_foil: 0.25, trend_foil: 0.17 },
+    { ...none, card_id: rows[1].id, product_id: 2, foil_only: true, avg7: 24.07, trend: 16.41, avg7_foil: 5.52, avg30_foil: 5.6 });
+  const pp = await open("riftbound/collection.html", { fake: Fp }), zoomOn = async i => { click(pp.w, pp.$(`.ccard[data-id="${rows[i].id}"] img`)); await wait(60); return (pp.$("#zoomOv .zpslot").textContent || "").replace(/\s+/g, " "); };
+  let zt = await zoomOn(0);
+  ok(/Normale ?0,05 €.*tendance 0,06 €.*dès 0,02 €.*Foil ?0,25 €.*1 janvier 2027/.test(zt) && !/instable/.test(zt), "zoom: normal and foil prices with their date");
+  ok(pp.$("#zoomOv .zph a").href.endsWith("/Riftbound/Products?idProduct=845712"), "zoom: link to the exact Cardmarket product");
+  click(pp.w, pp.$("#zoomOv .zx")); zt = await zoomOn(1);
+  ok(/Foil ?5,52 €.*sans la mention foil ?24,07 €/.test(zt) && !/Normale/.test(zt), "zoom: foil-only card never shows a 'normal' price");
+  click(pp.w, pp.$("#zoomOv .zx")); ok(await zoomOn(2) === "" && !!pp.$("#zoomOv .zinfo h2"), "zoom: no price -> no price box");
+  click(pp.w, pp.$("#zoomOv .zx")); Fp.db.card_prices.push({ ...none, card_id: rows[3].id, product_id: 3, avg7: 459.86, avg30: 459.86, trend: 2299 });
+  ok(/459,86 € ?prix instable/.test(await zoomOn(3)), "zoom: figures that disagree are marked as unstable");
+  // estimated value of the collection
+  Fp.db.card_prices.forEach(x => { x.game = "riftbound"; });
+  const ownp = (i, normal, foil) => Fp.db.collection.push({ user_id: "up", card_id: rows[i].id, normal, foil, max_override: null });
+  ownp(0, 2, 1); ownp(1, 1, 1); ownp(3, 1, 0); ownp(5, 4, 0);         // 2 x 0,05 + 0,25;  foil-only: 2 x 5,52;  459,86 (unstable);  no price
+  const val = async (page, opt) => { const q = await open(page, opt); await wait(60); return { el: q.$("#value"), t: q.$("#value").textContent.replace(/\s+/g, " "), q }; };
+  let cv = await val("riftbound/collection.html", { fake: Fp });
+  ok(!cv.el.hidden && /471,25 €/.test(cv.t) && /6 exemplaires sur 10 ont un prix/.test(cv.t) && /459,86 € à prix instable/.test(cv.t), "collection value: total, copies without a price, unstable part");
+  { const b = cv.q.$(`.ccard[data-id="${rows[0].id}"] [data-step="1"]`); click(cv.q.w, b); await wait(400); ok(/471,30 €/.test(cv.q.$("#value").textContent.replace(/\s+/g, " ")), "collection value follows + and −"); }
+  const Fq = makeFake(rows.map(r => ({ ...r, game: "onepiece" }))); Fq.db.users = Fp.db.users; Fq.db.profiles = [{ id: "up", username: "P", share_token: "tk" }]; Fq.db.session = Fp.db.session;
+  Fq.db.card_prices.push({ ...none, game: "onepiece", card_id: rows[0].id, product_id: 9, avg7: 10, avg30: 10, trend: 10 }); Fq.db.collection.push({ user_id: "up", card_id: rows[0].id, normal: 1, foil: 1, max_override: null });
+  cv = await val("onepiece/collection.html", { fake: Fq }); ok(/20,00 €/.test(cv.t) && /tous tes exemplaires/.test(cv.t), "One Piece: value uses the single price");
+  click(cv.q.w, cv.q.$(`.ccard[data-id="${rows[0].id}"] img`)); await wait(60);
+  ok(/Prix ?10,00/.test(cv.q.$("#zoomOv .zpslot").textContent.replace(/\s+/g, " ")) && /\/OnePiece\/Products\?idProduct=9$/.test(cv.q.$("#zoomOv .zph a").href), "One Piece: price and link in the zoom");
+  cv = await val("onepiece/collection.html", { fake: Fq, search: "?share=tk" }); ok(cv.q.w.RB.readOnly && cv.q.$$("#grid .ccard").length > 0 && cv.el.hidden, "share link: the value is not shown");
+  delete Fp.db.card_prices; click(pp.w, pp.$("#zoomOv .zx")); ok(await zoomOn(4) === "" && pp.errors.length === 0, "zoom: still works before prices.sql is installed " + pp.errors.join("|"));
+
   // 9. sign out
   click(p.w, p.$("#signOut")); await wait(60);
   ok(F.db.session === null, "sign out clears the session");

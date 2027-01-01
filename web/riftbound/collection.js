@@ -15,7 +15,16 @@ const bar = (id, label, s) => `<div class="setbar ${setId === id ? "on" : ""}" d
     <div class="bar"><i style="width:${s.target ? (100 * s.copies / s.target) : 0}%"></i></div>
     <small>${s.owned}/${s.cards} cartes · ${s.copies}/${s.target} exemplaires</small></div>`;
 
+// estimated value of everything you own in this game (Cardmarket); only for yourself, not on a share link
+async function loadValue() {
+  const v = RB.readOnly ? null : await RB.collectionValue().catch(() => null), el = $("#value"), eur = n => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  el.hidden = !v || !v.copies; if (el.hidden) return;
+  el.innerHTML = `<span>Valeur estimée de ma collection</span> <b>${eur(v.total)}</b>
+    <small title="Moyenne des ventes Cardmarket sur 7 jours, toutes langues et tous états confondus">${v.priced < v.copies ? `${v.priced} exemplaires sur ${v.copies} ont un prix` : "tous tes exemplaires ont un prix"}${v.shaky ? ` · dont ${eur(v.shaky)} à prix instable` : ""} · d'après Cardmarket</small>`;
+}
+
 async function loadSets() {
+  loadValue();
   sets = await RB.sets();
   const all = sum(sets);
   if (RB.game !== "onepiece" || !window.RULES_OP) {   // Riftbound: one box per set (whatever the number of sets)

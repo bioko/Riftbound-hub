@@ -1,6 +1,6 @@
 // A small in-memory stand-in for the Supabase client, mirroring what schema.sql does (that SQL is tested separately in sql_test.mjs).
 module.exports = function makeFake(catalogRows) {
-  const db = { cards: catalogRows, collection: [], trading: [], wants: [], history: [], decks: [], profiles: [], seq: 1, users: [], session: null, calls: [] };
+  const db = { cards: catalogRows, card_prices: [], collection: [], trading: [], wants: [], history: [], decks: [], profiles: [], seq: 1, users: [], session: null, calls: [] };
   const uid = () => db.session && db.session.user.id;
   const need = () => { if (!uid()) throw new Error("not signed in"); };
   const maxOf = id => { const r = db.collection.find(x => x.user_id === uid() && x.card_id === id), c = db.cards.find(x => x.id === id); return (r && r.max_override) || (c && c.max_copies); };

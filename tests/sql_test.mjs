@@ -122,5 +122,58 @@ ok(one(await as(null, `select shared_trading('${tok2}')`)).length === 0 && one(a
 ok(Object.keys(one(await as(null, `select shared_wants_qty('${tok2}')`))).length === 0, "sharing off hides the wants");
 r = await as(B, `select share_token from profiles where id='${A}'`); ok(r.rows.length === 0, "bob cannot read alice's token");
 
+// card prices: supabase/prices.sql with fake downloads (the http and cron extensions do not exist here)
+await db.exec(`create schema if not exists extensions; create schema cron; create table jobs(name text primary key, at text, cmd text);
+create function cron.schedule(a text, b text, c text) returns int language sql as $$ insert into jobs values (a,b,c) on conflict (name) do update set at = b returning 1 $$;
+create table files(u text primary key, status int, content text);
+create function extensions.http_get(p text) returns table(status int, content text) language sql as $$ select f.status, f.content from files f where p like '%' || f.u $$;
+alter table cards add column if not exists game text not null default 'riftbound';      -- the live database has it, schema.sql does not
+insert into cards(id,name,set_id,game) values ('ogn-001-298','Blazing Scorcher','OGN','riftbound'),('rad-021','Ekko, Revolutionary','RAD','riftbound'),('rad-176s','Jarvan IV (Signature)','RAD','riftbound'),
+  ('opp-249-298','Volibear - Relentless Storm (Metal)','OPP','riftbound'),('opp-249-298-promo','Volibear - Relentless Storm','OPP','riftbound'),('opp-109-166-top8','Illaoi (Top 8)','OPP','riftbound'),
+  ('pr-276a-298','Aspirant''s Climb','PR','riftbound'),('sfd-005-221','Other Name','SFD','riftbound');`);
+const RH = (riftboundId, name, id, finishes = ["normal", "foil"]) => ({ riftboundId, name, cardmarketId: id && String(id), finishes });
+const rh = { cards: [RH("ogn-001-298", "Blazing Scorcher", 1), RH("rad-021-167", "Ekko, Revolutionary", 2, ["foil"]), RH("rad-176-167", "Jarvan IV (Overnumbered)", 3, ["foil"]), RH("rad-176*-167", "Jarvan IV (Signature)", 4, ["foil"]),
+  RH("opp-249-298", "Volibear, Relentless Storm", 5), RH("opp-249-298", "Volibear, Relentless Storm (Metal)", null), RH("opp-109-166", "Illaoi (Champion)", 6), RH("opp-109-166", "Illaoi (Top 8)", 7),
+  RH("rftb-276a-298", "Aspirant's Climb", 8), RH("sfd-005-221", "Some Card", 9)] };
+const guide = (day, x) => ({ createdAt: day + "T02:42:52+0100", priceGuides: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ idProduct: i, low: i, trend: 0, avg7: i * x, avg30: null, "low-foil": i, "trend-foil": i, "avg7-foil": i * 2 * x, "avg30-foil": i })) });
+const put = (u, status, c) => db.query("insert into files values ($1,$2,$3) on conflict (u) do update set status=$2, content=$3", [u, status, typeof c === "string" ? c : JSON.stringify(c)]);
+await put("price_guide_18.json", 200, { createdAt: "2027-01-01", priceGuides: [{ idProduct: 999 }] }); await put("products_singles_18.json", 200, { products: [] }); await put("getcards?game=onepiece", 200, []);
+await put("price_guide_22.json", 200, guide("2027-01-01", 1)); await put("/bulk/cards", 200, rh);
+const psql = fs.readFileSync("../supabase/prices.sql", "utf8").replace(/^create extension.*$/gm, "");
+for (let i = 0; i < 2; i++) await db.exec(psql);
+r = await as(null, "select card_id, product_id p from card_prices order by product_id");
+ok(r.rows.map(x => x.card_id + "=" + x.p).join() === "ogn-001-298=1,rad-021=2,rad-176s=4,opp-249-298-promo=5,opp-109-166-top8=7,pr-276a-298=8", "prices: each printing gets its own product, readable by everyone");
+ok(!r.rows.some(x => x.card_id === "opp-249-298"), "prices: the Metal promo does not take the price of the ordinary one");
+ok(!r.rows.some(x => x.card_id === "sfd-005-221"), "prices: same number but another name -> no price");
+j = (await as(null, "select * from card_prices where card_id='rad-021'")).rows[0]; ok(j.foil_only && j.trend === null && Number(j.avg7_foil) === 4, "prices: foil-only is known, 0 means no price");
+ok((await db.query("select * from jobs")).rows.length === 2, "prices: one job per game, even when the file is run twice");
+await put("price_guide_22.json", 200, guide("2027-01-02", 3)); await put("/bulk/cards", 503, "down"); await db.exec("select refresh_prices()");
+j = (await db.query("select avg7::float a, price_date::text d from card_prices where card_id='ogn-001-298'")).rows[0]; ok(j.a === 3 && j.d === "2027-01-02", "prices: still updated when RiftHunt is down");
+await put("price_guide_22.json", 503, "down"); let boom = false; try { await db.exec("select refresh_prices()"); } catch (e) { boom = true; }
+ok(boom && (await db.query("select count(*)::int n from card_prices where avg7 is not null")).rows[0].n === 6, "prices: Cardmarket down -> the run fails, yesterday's prices stay");
+r = await as(A, "select refresh_prices()"); ok(!!r.err, "users cannot start a refresh");
+await db.exec("grant all on card_prices to authenticated"); r = await as(A, "insert into card_prices(card_id,product_id) values ('c1',1)"); ok(!!r.err, "users cannot write prices");
+
+// One Piece prices
+await db.exec(`insert into cards(id,name,set_id,set_label,game) values ${[["OP01-001"], ["OP01-001_p1"], ["OP01-002"], ["OP01-002_p1"], ["OP01-003"], ["OP01-003_p1"], ["OP01-003_p2"], ["OP01-004"], ["OP01-005"], ["OP01-006"], ["P-001", "Promotion card"], ["P-002", "Promotion card"]]
+  .map(([i, l]) => `('${i}','N','X','${l || 'BOOSTER PACK <br class="x">-ROMANCE DAWN-'}','onepiece')`).join()}`);
+//  product, set (10 = English, 20 = Japanese), number, price
+const OPP = [[101, 10, "OP01-001", 9], [102, 10, "OP01-001", 1], [103, 10, "OP01-002", 1], [104, 10, "OP01-002", 20], [105, 10, "OP01-003", 2], [106, 10, "OP01-003", 900], [107, 10, "OP01-003", 30], [108, 10, "OP01-004", 5], [109, 10, "OP01-005", 1], [110, 10, "OP01-005", 2], [111, 10, "OP01-006", 400],
+  [201, 20, "OP01-001", 0.5], [202, 20, "OP01-004", 2], [301, 30, "P-001", 10], [302, 30, "P-002", 600]];
+const DG = [["OP01-001", 102, 1], ["OP01-001_p1", 101, 10], ["OP01-002", 103, 1], ["OP01-002_p1", null, 25], ["OP01-003", null, 2], ["OP01-003_p1", null, 35], ["OP01-003_p2", null, 1000], ["OP01-004", null, 5], ["OP01-005", null, 1], ["OP01-006", null, 0.2], ["P-001", 301, 11], ["P-002", 302, 0.5]]
+  .map(([id, cmid, price]) => ({ id, cmid: cmid && String(cmid), price: String(price), foilPrice: "0.000000", language: "en" }));
+const g18 = day => ({ createdAt: day + "T02:42:46+0100", priceGuides: OPP.map(p => ({ idProduct: p[0], low: 0.5, trend: p[3], avg7: p[3], avg30: p[3], "trend-foil": 0 })) });
+await put("price_guide_18.json", 200, g18("2027-01-04")); await put("products_singles_18.json", 200, { products: OPP.map(p => ({ idProduct: p[0], idExpansion: p[1], name: `N (${p[2]})` })) }); await put("getcards?game=onepiece", 200, DG);
+await db.exec("select refresh_prices_onepiece(true)");
+const got = Object.fromEntries((await db.query("select card_id, product_id from card_prices where game='onepiece'")).rows.map(x => [x.card_id, x.product_id]));
+ok(got["OP01-001"] === 102 && got["OP01-001_p1"] === 101 && got["OP01-002_p1"] === 104, "One Piece: ordinary card = the cheapest product, other art = the other one");
+ok(got["OP01-003"] === 105 && got["OP01-003_p1"] === 107 && got["OP01-003_p2"] === 106, "One Piece: three versions are told apart with the US prices");
+ok(got["OP01-004"] === 108, "One Piece: English set, not the Japanese one");
+ok(!("OP01-005" in got), "One Piece: more products than versions -> no price"); ok(!("OP01-006" in got) && !("P-002" in got), "One Piece: a price far from the US price is refused");
+ok(got["P-001"] === 301, "One Piece: promo matched by dotgg");
+await put("getcards?game=onepiece", 503, "down"); await put("price_guide_18.json", 200, g18("2027-01-05")); await db.exec("select refresh_prices_onepiece(true)");
+ok((await db.query("select count(*)::int n from card_prices where game='onepiece' and price_date='2027-01-05'")).rows[0].n === Object.keys(got).length, "One Piece: prices still updated when dotgg is down");
+r = await as(A, "select refresh_prices_onepiece(true)"); ok(!!r.err, "users cannot start a One Piece refresh");
+
 console.log(fails ? `\n${fails} FAILED` : "\nALL SQL TESTS PASSED");
 process.exit(fails ? 1 : 0);

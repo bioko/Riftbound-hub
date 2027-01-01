@@ -42,6 +42,24 @@
   RB.cardText = rbText;
   function stat(label, v) { return v === null || v === undefined || v === "" ? "" : `<div class="zst"><b>${esc(v)}</b><span>${label}</span></div>`; }
 
+  // ---------- Cardmarket prices ----------
+  const euro = v => Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  function priceRow(label, p, s) {
+    const x = RB.priceOf(p, s); if (!x) return "";
+    return `<div class="zprow"><span class="zpl">${label}</span><b>${euro(x.value)}</b>${x.shaky ? `<span class="zpwarn" title="Les chiffres de Cardmarket ne sont pas d'accord entre eux : peu de ventes, ou un prix qui bouge vite">prix instable</span>` : ""}
+      <small>${[x.label, ...x.rest.map(r => `${r.label} ${euro(r.v)}`), x.low ? `dès ${euro(x.low)}` : ""].filter(Boolean).join(" · ")}</small></div>`;
+  }
+  function priceBox(p) {
+    if (!p) return "";
+    const foil = priceRow("Foil", p, "_foil");
+    // printed in foil only: the "normal" prices are the same foil card, sold without the foil label
+    const op = RB.game === "onepiece", rows = op ? priceRow("Prix", p, "") : p.foil_only ? (foil ? foil + priceRow("Foil, vendue sans la mention foil", p, "") : priceRow("Foil", p, "")) : priceRow("Normale", p, "") + foil;
+    if (!rows) return "";
+    const day = new Date(p.price_date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    return `<div class="zprices"><div class="zph">Prix Cardmarket <a href="https://www.cardmarket.com/fr/${op ? "OnePiece" : "Riftbound"}/Products?idProduct=${Number(p.product_id)}" target="_blank" rel="noopener">Voir les offres ↗</a></div>
+      ${rows}<div class="zpnote">Toutes langues et tous états confondus · ${esc(day)}</div></div>`;
+  }
+
   async function info(c) {
     const x = c.extra || {}, op = RB.game === "onepiece";
     let fresh = c; try { fresh = (await RB.card(c.id)) || c; } catch (e) {}
@@ -56,13 +74,16 @@
     return `<h2>${esc(c.name)}</h2>
       <div class="zsub">${esc(c.set_label || c.set_id)} · ${esc(c.set_id)} ${esc(c.number_text || "")}${c.rarity ? " · " + RB.icon(c.rarity) + esc(c.rarity) : ""}${c.alt_art ? " · art alternatif" : ""}</div>
       <div class="zchips">${chips}</div><div class="zstats">${stats}</div>${body.filter(Boolean).join("")}
-      <div class="zown">${own}</div>`;
+      <div class="zpslot"></div><div class="zown">${own}</div>`;
   }
 
   async function draw() {
     const c = list[idx]; if (!c) return;
     ov.querySelector(".zimg").innerHTML = c.image ? `<img src="${esc(c.image)}" alt="${esc(c.name)}" class="${c.orientation === "landscape" ? "land" : ""}">` : `<div class="znoimg">${esc(c.name)}</div>`;
-    ov.querySelector(".zinfo").innerHTML = await info(c);
+    const box = ov, html = await info(c);
+    if (ov !== box || list[idx] !== c) return;            // closed, or another card meanwhile
+    ov.querySelector(".zinfo").innerHTML = html;
+    RB.price(c.id).then(p => { if (ov === box && list[idx] === c) ov.querySelector(".zpslot").innerHTML = priceBox(p); }).catch(() => {});
     ov.querySelector(".zprev").style.visibility = ov.querySelector(".znext").style.visibility = list.length > 1 ? "visible" : "hidden";
   }
   const close = () => { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); } };

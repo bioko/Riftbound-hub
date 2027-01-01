@@ -220,6 +220,48 @@
     const o = await own();
     return g.cardFrom(row, o.get(id), imageBase());
   };
+  // ---------- Cardmarket prices (supabase/prices.sql) ----------
+  const prices = new Map();
+  // one card, or null: no price, or that file was not run yet
+  RB.price = async function (id) {
+    if (!prices.has(id)) {
+      const { data, error } = await RB.connect().from("card_prices").select("*").eq("card_id", id).maybeSingle();
+      if (error) return null;
+      prices.set(id, data && data.price_date ? data : null);
+    }
+    return prices.get(id);
+  };
+  // the figures of one finish (s = "" or "_foil"), the one to show first: average of the sales of the last 7 days, else 30 days, else the trend.
+  // shaky = they disagree a lot: few sales, or a price that moves fast
+  RB.priceOf = function (p, s) {
+    const all = [["avg7", "moy. 7 j"], ["avg30", "moy. 30 j"], ["trend", "tendance"]].map(([k, label]) => ({ label, v: Number(p[k + s]) || 0 })).filter(x => x.v);
+    if (!all.length) return null;
+    const v = all.map(x => x.v);
+    return { value: v[0], label: all[0].label, rest: all.slice(1), low: Number(p["low" + s]) || 0, shaky: v[0] >= 1 && Math.max(...v) > 1.5 * Math.min(...v) };
+  };
+  // estimated value of everything you own in this game: { total, shaky, priced, copies } or null (no prices)
+  const allPrices = {};
+  RB.collectionValue = async function () {
+    const game = RB.game, { cards } = await context(game);
+    try {
+      allPrices[game] ||= await fetchAll(() => RB.connect().from("card_prices").select("card_id,foil_only,avg7,avg30,trend,avg7_foil,avg30_foil,trend_foil,price_date").eq("game", game).order("card_id"));
+    } catch (e) { return null; }
+    if (!allPrices[game].length) return null;
+    const by = new Map(allPrices[game].map(p => [p.card_id, p])), out = { total: 0, shaky: 0, priced: 0, copies: 0 };
+    for (const c of cards) {
+      if (!c.total) continue;
+      out.copies += c.total;
+      const p = by.get(c.id); if (!p || !p.price_date) continue;
+      const normal = RB.priceOf(p, ""), foil = RB.priceOf(p, "_foil");
+      // printed in one finish only (every One Piece card, foil-only Riftbound cards): the same price whatever the counter
+      const one = game === "onepiece" ? normal : p.foil_only ? foil || normal : null;
+      for (const [n, x] of [[c.normal, one || normal], [c.foil, one || foil]]) {
+        if (!n || !x) continue;
+        out.priced += n; out.total += n * x.value; if (x.shaky) out.shaky += n * x.value;
+      }
+    }
+    return out;
+  };
   RB.cardsByIds = async ids => (await Promise.all(ids.map(i => RB.card(i, { fresh: true })))).filter(Boolean);
 
   async function withUsage(id) {
